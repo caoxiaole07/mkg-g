@@ -1,5 +1,4 @@
-# local index / build state
-.mkg/
+# Python
 __pycache__/
 *.py[cod]
 *.egg-info/
@@ -7,8 +6,20 @@ build/
 dist/
 .venv/
 venv/
-.pytest_cache/
-.DS_Store
 
-# generated wiki can be rebuilt with `mkg compile`
-vault/_wiki/
+# Derived artifacts (never commit)
+_wiki/
+
+# Local runtime artifacts (never commit)
+*.db
+*.db-wal
+*.db-shm
+.mkg/
+.cache/
+logs/
+*.log
+
+# Editor / OS
+.DS_Store
+.idea/
+.vscode/

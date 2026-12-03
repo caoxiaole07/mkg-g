@@ -1,77 +1,92 @@
 # Issue #1 方案设计（Plan）
 
-## 1. 总体架构
+## 1. 模块与数据流
 
 ```
-vault/ (OKF, Git-native)         .mkg/index.db (SQLite)
-   │                                  ▲
-   ├─ index.md 唯一入口               │
-   ├─ **/*.md + frontmatter           │
-   │                                  │
-   └── compiler ── chunk/embed ───────┘
-          │
-          ├─ vault/_wiki/  互连 wiki
-          └─ .mkg/manifest.json 编译清单
-                    │
-     retrieval: BM25 + 向量 → RRF → rerank → path#anchor
-                    │
-        ┌───────────┼────────────┐
-      CLI         MCP stdio     memory/handoff (SQLite)
+vault/            OKF 文档层（Markdown + frontmatter + index.md）
+  frontmatter.py  YAML 子集解析/序列化（零依赖）
+  okf.py          OkfDocument / Vault / check() / write_index()
+        │
+compiler/         编译管线（sage-wiki 思想的轻量复刻）
+  tokenizer.py    ASCII 词 + CJK bigram 分词
+  chunker.py      标题-段落结构感知分块（行号可回溯）
+  embedder.py     确定性哈希嵌入 + 同义词扩展（可换真实模型）
+  pipeline.py     文档 → 分块 → 向量 → SQLite；生成索引指纹
+        │
+retrieval/        三通道检索 + 融合 + 重排 + 作答
+  bm25.py         Okapi BM25（k1=1.5, b=0.75）
+  vector.py       余弦相似（向量已归一化）
+  graph.py        可选图邻近通道（frontmatter links）
+  fusion.py       RRF（k=60）
+  rerank.py       启发式重排（覆盖度/短语/向量），可换 cross-encoder
+  search.py       HybridRetriever → Hit/Citation（path#cN + 行号）
+  answer.py       抽取式作答 + 强制引用 + 拒绝 + faithfulness 校验
+  evaluate.py     Recall@k / MRR / faithfulness
+        │
+memory/           多 Agent 共享记忆层
+  model.py        MemoryRecord（kind/scope/confidence/source_agent/timestamp）
+  store.py        写入/读取/可见性隔离/检索 + Markdown 镜像
+        │
+handoff/          Agent 交接
+  store.py        HandoffRecord（from→to、任务、快照、状态机）
+        │
+interfaces/
+  cli.py          mkg init|vault|compile|search|ask|show|memory|handoff|eval|mcp
+  mcp_server.py   MCP stdio server（initialize/tools/list/tools/call）
+        │
+storage.py        共享 SQLite 连接与 schema
+benchmarks/       固定测试集 + 指标基线
+examples/vault/   示例 OKF vault（三类问题语料）
+tests/            unittest 全量覆盖
 ```
 
-文档层（OKF/Git）与记忆层（SQLite 元数据/向量）解耦；编译与检索、记忆/交接均建立在同一存储上，
-CLI 与 MCP 复用同一套服务层。
+数据流（编译）：`vault → OkfDocument[] → chunk[] → embed → docs/chunks/vectors 表 + 索引指纹`
+数据流（检索）：`query → [BM25, 向量, (图)] → RRF → 重排 → top-k Hit → 作答（逐句引用）`
 
-## 2. 模块划分
+## 2. 关键契约（测试 seam）
 
-| 模块 | 职责 |
+编码前先钉住这些公开边界，测试只打这些 seam：
+
+1. `Vault.check() -> CheckReport`：`ok`、`errors[]`、`warnings[]`；`write_index()` 幂等。
+2. `compile_vault(vault_root, db_path) -> CompiledIndex`：返回 `documents/chunks/dim/fingerprint`。
+3. `HybridRetriever.search(query, k=5, graph=False) -> list[Hit]`：`Hit.citation` 形如 `path/to/doc.md#c2`，`Hit.start_line/end_line` 可回原文。
+4. `answer(question, retriever) -> Answer`：`Answer.sentences[].citations` 非空（除拒答），`Answer.supported` 表明是否有依据。
+5. `MemoryStore.write(record, actor)` / `list(viewer)` / `search(viewer, query)`：可见性由 store 强制。
+6. `HandoffStore.create(...)` / `list(to_agent=...)` / `accept(id, agent)`。
+7. CLI：`main(argv) -> int`，`--json` 输出可解析，退出码 0 成功 / 2 用法或校验失败。
+8. MCP：stdio 行分隔 JSON-RPC，`tools/call` 返回 `{"content":[{"type":"text","text":...}]}`。
+
+## 3. 算法细节
+
+- **分词**：ASCII 词（含数字/`@`/`.`/`-`）保留原样；CJK 连续段产出单字与 bigram；停用词表极小。
+- **分块**：解析 `#` 标题层级维护 `heading_path`；块内按空行段落聚合至 600 字上限；跨块重叠以「段落」为单位（默认 1 段），`start_line/end_line` 始终对应真实行号。
+- **嵌入**：特征 = 词/bigram + 同义词扩展 + CJK bigram；`tf → 1+log(tf)`；blake2b 哈希到 512 维取符号位；L2 归一化。`EMBEDDER_VERSION` 进索引指纹。
+- **BM25**：语料统计在检索时按 DB 内全部分块现算（vault 量级小）；tie-break 用 chunk_id 保证确定性。
+- **RRF**：`score(d) = Σ 1/(60 + rank_i(d))`；只在命中通道上求和。
+- **重排**：`0.6 * norm(rrf) + 0.4 * (0.6*query_token_coverage + 0.25*phrase_hit + 0.15*vector_sim)`。
+- **作答**：命中块按句切分，仅保留含 query token 的句子；每句必须带 citation；top-1 分数低于 `MIN_SUPPORT_SCORE` → 拒答。
+- **faithfulness**：逐句校验 citation 指向真实分块且句子文本是该分块原文子串；未带引用或引用不成立计为不忠实。
+
+## 4. 多 Agent 一致性与隔离
+
+- 一致性：检索是纯函数（同库 + 同指纹 + 同参数 → 同结果）；`search` 输出含 `index_fingerprint`，agent 身份不参与打分。测试断言两 agent 结果逐字相同。
+- 隔离：
+  - `private`：仅 `owner` 可读；
+  - `readonly`：所有 agent 可读，仅 owner 可更新；
+  - `shared`：所有 agent 可读，owner 可更新；他人写同 id 被拒绝（需新建自己的记录）。
+- 目录镜像：`memories/<kind>/<owner>/<id>.md`，frontmatter 记录 `source_agent/scope/confidence/timestamp`，天然文件级隔离，可 git diff 审阅。
+- 交接：`handoffs/<id>.json` 记录 `memory_ids[]`、`knowledge_refs[]`、`vault_fingerprint`；`accept` 只允许目标 agent。
+
+## 5. 风险与对策
+
+| 风险 | 对策 |
 |------|------|
-| `mkg/config.py` | 根目录/vault/db 路径解析（`MKG_HOME` 可覆盖） |
-| `mkg/frontmatter.py` | 零依赖 YAML frontmatter 子集解析/序列化 |
-| `mkg/vault.py` | 扫描/校验 OKF 文档，入口 index.md 约定 |
-| `mkg/chunking.py` | 结构感知分块与稳定锚点 |
-| `mkg/tokenize.py` | 中英文 token（英文词 + CJK 单/双字） |
-| `mkg/embedding.py` | HashingEmbedder（默认，零依赖）+ Provider 接口 |
-| `mkg/bm25.py` | BM25 稀疏检索 |
-| `mkg/store.py` | SQLite：chunks/vectors/memories/handoffs/meta |
-| `mkg/compiler.py` | 编译管线：摘要/概念/互连 wiki/manifest |
-| `mkg/retrieval.py` | 混合检索 + RRF + 重排 + 引用 |
-| `mkg/memory.py` | 统一记忆模型 |
-| `mkg/handoff.py` | 交接记录与续接 |
-| `mkg/answer.py` | 抽取式答案与引用格式化 |
-| `mkg/cli.py` | 命令行入口 |
-| `mkg/mcp_server.py` | MCP stdio JSON-RPC server |
+| 无网络/无模型导致语义通道失效 | 确定性哈希嵌入 + 同义词扩展，测试可复现；接口预留真实 embedding 适配位 |
+| 语义召回弱于真实 BGE | 评测基线如实记录；README 标注「本地确定性基线，生产建议换 BGE-M3 后重编译」 |
+| 分块锚点与原文行号漂移 | 编译时按行号生成锚点，`mkg show` 直接读原文行区间；文档改动需重编译（指纹变更提示） |
+| 多 Agent 越权写 | store 层强制校验 actor==owner；handoff accept 校验 to_agent |
+| 一次性范围过大 | 严格阶段 1 → 阶段 2；阶段 3 只留可选图通道 |
 
-## 3. 关键设计决策
+## 6. 交付物
 
-| 决策 | 选择 | 理由 |
-|------|------|------|
-| 语言/依赖 | Python 3.10+，仅标准库 | 一键启动、无外部服务 |
-| 知识格式 | OKF Markdown + frontmatter | git-native、任意 Agent 可读 |
-| 向量 | 默认 hashing embedder，接口可替换 | 零依赖可运行；后续可接 BGE |
-| 融合 | RRF | 无需调权重、稳健 |
-| 重排 | token overlap 打分 | 零依赖、可解释，可替换 cross-encoder |
-| 存储 | SQLite（向量 JSON 序列化） | 单文件、可迁移 |
-| 接入 | CLI + MCP stdio | 覆盖 opencode/Claude Code/Codex |
-
-## 4. 数据模型
-
-- `documents(path, type, title, tags, summary, updated_at)`
-- `chunks(id, doc_path, anchor, heading, text, position)`
-- `vectors(chunk_id, vector TEXT)`
-- `memories(id, kind, scope, agent, content, confidence, tags, created_at)`
-- `handoffs(id, from_agent, to_agent, task, summary, snapshot TEXT, status, created_at)`
-- `meta(key, value)`（如 schema_version、last_compile）
-
-## 5. 测试策略（TDD seam）
-
-- 公开 seam：`Vault.load/validate`、`chunk_document`、`BM25Index.search`、
-  `HybridRetriever.search`、`SQLiteStore` 记忆/交接 API、CLI `main(argv)`、MCP `handle_message`。
-- 单元测试覆盖：frontmatter、分块锚点、BM25 精确命中、混合检索引用、记忆多 Agent 复用、
-  交接续接、CLI 端到端、MCP tools/call。
-- 指标基线：固定问答集计算 Recall@k / MRR（`tests/metrics_baseline.py`）。
-
-## 6. 交付里程碑
-
-1. 编译闭环 + 混合检索 + 引用溯源（个人库 MVP）。
-2. 统一记忆模型 + 共享库 + handoff + CLI/MCP + 双 Agent 一致性验收。
+代码（7 个模块 + storage）、示例 vault、固定测试集与基线、README 一键启动、`docs/issue-1/{spec,plan,task}.md`、PR。

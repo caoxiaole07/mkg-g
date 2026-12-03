@@ -5,18 +5,19 @@ build-backend = "setuptools.build_meta"
 [project]
 name = "mkg"
 version = "0.1.0"
-description = "OKF-based personal knowledge base with multi-agent shared memory and handoff (MVP)"
+description = "Multi-agent shared personal knowledge base: OKF vault + compile pipeline + hybrid retrieval with forced citations"
 readme = "README.md"
 requires-python = ">=3.10"
 license = { text = "MIT" }
-authors = [{ name = "caoxiaole07" }]
 dependencies = []
 
 [project.scripts]
-mkg = "mkg.cli:main"
+mkg = "interfaces.cli:main"
+
+[tool.setuptools]
+py-modules = ["storage"]
 
 [tool.setuptools.packages.find]
-include = ["mkg*"]
-
-[tool.setuptools.package-data]
-mkg = ["templates/*.md"]
+where = ["."]
+include = ["vault*", "compiler*", "retrieval*", "memory*", "handoff*", "interfaces*"]
+exclude = ["tests*", "examples*"]
