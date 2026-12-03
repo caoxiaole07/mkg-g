@@ -9,6 +9,7 @@ venv/
 
 # Derived artifacts (never commit)
 _wiki/
+.mkg/
 *.db
 *.db-wal
 *.db-shm
