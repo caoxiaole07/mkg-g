@@ -245,11 +245,12 @@ def cmd_compile(args) -> int:
         human.append(f"wiki: {result.wiki.root} ({result.wiki.pages} pages)")
     human += [f"error: {item}" for item in result.errors]
     _emit(payload, args.json, human)
-    return 0
+    return 0 if result.ok else 2
 
 
 def cmd_search(args) -> int:
     retriever = HybridRetriever(args.db)
+    retriever.documents()  # trigger load before reading the fingerprint
     if not retriever.fingerprint:
         print(f"index is empty at {args.db}; run: mkg compile --vault <vault> --db {args.db}", file=sys.stderr)
     hits = retriever.search(args.query, k=args.k, graph=args.graph)
@@ -270,6 +271,7 @@ def cmd_search(args) -> int:
 
 def cmd_ask(args) -> int:
     retriever = HybridRetriever(args.db)
+    retriever.documents()  # trigger load before reading the fingerprint
     if not retriever.fingerprint:
         print(f"index is empty at {args.db}; run: mkg compile --vault <vault> --db {args.db}", file=sys.stderr)
     result = build_answer(args.query, retriever, k=args.k)

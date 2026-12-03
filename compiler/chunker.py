@@ -56,8 +56,19 @@ def _sections(doc: OkfDocument) -> List[Section]:
             sections.append((heading_path, paragraphs))
         buffer.clear()
 
+    fence = ""
     for offset, line in enumerate(doc.body.splitlines()):
         lineno = doc.body_line + offset
+        stripped = line.lstrip()
+        if fence:
+            buffer.append((lineno, line))
+            if stripped.startswith(fence):
+                fence = ""
+            continue
+        if stripped.startswith("```") or stripped.startswith("~~~"):
+            fence = stripped[:3]
+            buffer.append((lineno, line))
+            continue
         match = HEADING_RE.match(line)
         if match:
             flush()

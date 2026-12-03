@@ -77,6 +77,18 @@ def compile_vault(
     vault = Vault(vault_root)
     report = vault.check()
     documents = vault.load()
+    if not report.ok:
+        return CompiledIndex(
+            ok=False,
+            documents=len(documents),
+            chunks=0,
+            dim=dim,
+            fingerprint="",
+            embedder_version=version,
+            errors=list(report.errors),
+            warnings=list(report.warnings),
+            db_path=db_path,
+        )
 
     conn = connect(db_path)
     try:

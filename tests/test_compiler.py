@@ -48,6 +48,34 @@ class ChunkerTest(unittest.TestCase):
         self.assertEqual([c.ordinal for c in chunks], list(range(1, len(chunks) + 1)))
         self.assertEqual(len({c.id for c in chunks}), len(chunks))
 
+    def test_fenced_code_headings_do_not_split_chunks(self):
+        vault = self.ws.copy_example_vault()
+        content = """---
+id: fenced-code
+type: howto
+title: 围栏代码块
+summary: 验证代码块里的井号不会被当成标题。
+tags: [code]
+updated: 2026-12-03
+---
+
+# 安装
+
+```bash
+# install deps
+pip install example
+```
+
+装完之后继续阅读下面的说明文字，这一整段应该和标题保持同一个 chunk。
+"""
+        self.ws.write_doc(vault, "howto/fenced-code.md", content)
+        doc = [d for d in Vault(vault).load() if d.path == "howto/fenced-code.md"][0]
+        chunks = chunk_document(doc)
+        headings = [chunk.heading for chunk in chunks]
+        self.assertTrue(all(heading == "安装" for heading in headings), headings)
+        self.assertTrue(any("# install deps" in chunk.text for chunk in chunks))
+        self.assertTrue(any("pip install example" in chunk.text for chunk in chunks))
+
 
 class EmbedderTest(unittest.TestCase):
     def test_embeddings_are_deterministic_and_normalised(self):

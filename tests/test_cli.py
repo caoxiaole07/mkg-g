@@ -48,16 +48,25 @@ class CliTest(unittest.TestCase):
         vault = self.ws.copy_example_vault()
         code, _, err = run(["compile", "--vault", str(vault), "--db", self.ws.db_path])
         self.assertEqual(code, 0, err)
-        code, out, _ = run(["search", "RRF 的 k 常量默认取多少", "--db", self.ws.db_path, "--json", "-k", "3"])
+        code, out, err = run(["search", "RRF 的 k 常量默认取多少", "--db", self.ws.db_path, "--json", "-k", "3"])
         payload = json.loads(out)
         self.assertEqual(code, 0)
         self.assertEqual(payload["hits"][0]["doc_path"], "concepts/rrf-fusion.md")
         self.assertIn("index_fingerprint", payload)
+        self.assertNotIn("index is empty", err)
 
         code, out, _ = run(["ask", "RRF 的 k 常量默认取多少", "--db", self.ws.db_path, "--json"])
         answer = json.loads(out)["answer"]
         self.assertTrue(answer["supported"])
         self.assertTrue(answer["citations"])
+
+    def test_compile_returns_nonzero_for_invalid_vault(self):
+        vault = self.ws.copy_example_vault()
+        doc = vault / "concepts" / "rrf-fusion.md"
+        doc.write_text(doc.read_text(encoding="utf-8").replace("type: reference", "type: blog"), encoding="utf-8")
+        code, out, _ = run(["compile", "--vault", str(vault), "--db", self.ws.db_path, "--json"])
+        self.assertEqual(code, 2)
+        self.assertFalse(json.loads(out)["ok"])
 
     def test_show_resolves_a_citation_to_source_lines(self):
         vault = self.ws.copy_example_vault()
