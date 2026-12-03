@@ -1,136 +1,204 @@
-# mkg · 多 Agent 协同个人知识库（MVP）
+# mkg · 多 Agent 协同的个人知识库
 
-以 [OKF（Open Knowledge Format）](https://okf.md) 作为知识载体、参考 sage-wiki 的
-「文档 → 摘要 → 概念 → 互连 wiki」编译管线与 BM25 + 向量混合检索思想构建的轻量个人知识库。
-多个 Agent 共享同一份长期记忆与知识库，并可在任务开始前完成上下文交接。
+以 **OKF（Open Knowledge Format）** 为知识载体、参考 **sage-wiki** 的编译与三通道检索思想做的轻量 Python 实现：
+个人 OKF vault → 编译管线 → BM25 + 向量（可选图邻近）混合检索 → RRF 融合 + 重排 → **强制引用溯源** →
+多 Agent 共享记忆（memory / knowledge / skill）与 **handoff 交接**，对外提供 **CLI + MCP**。
 
-- **格式层**：`vault/` 目录 + Markdown + YAML frontmatter，`index.md` 为唯一入口，git-native。
-- **编译层**：结构感知分块 → 摘要/概念 → 互连 wiki（`vault/_wiki/`）。
-- **检索层**：BM25 + 向量双通道 → RRF 融合 → 重排，结果强制带 `path#anchor` 出处。
-- **记忆/交接层**：统一 `memory/knowledge/skill` 模型 + `handoff` 记录，支持 Agent 间复用与续接。
-- **接入层**：统一 **CLI + MCP**，零外部服务、仅依赖 Python 标准库。
+只依赖 Python 标准库（3.10+），不需要 pip 安装、不需要联网、不需要模型下载，一条命令即可跑通。
 
-## 一键启动
+## 快速开始（本地一键）
 
 ```bash
-python3 -m mkg.cli init --root . --with-samples   # 创建 OKF vault 与示例知识
-python3 -m mkg.cli validate --root .              # 校验 frontmatter 与 index.md
-python3 -m mkg.cli compile --root .               # 编译索引（SQLite + manifest + wiki）
-python3 -m mkg.cli ask --root . "混合检索怎么融合"  # 带原文引用的回答
+git clone <repo> && cd mkg-g
+
+# ① 建你自己的 vault（已存在则跳过；示例 vault 见 examples/vault）
+python3 -m interfaces.cli init --vault vault --db .mkg/mkg.db
+
+# ② 校验 OKF + 重新生成唯一入口 index.md
+python3 -m interfaces.cli vault check --vault vault
+python3 -m interfaces.cli vault index --vault vault
+
+# ③ 编译（文档 → 分块 → 向量 → SQLite 索引）
+python3 -m interfaces.cli compile --vault vault --db .mkg/mkg.db
+
+# ④ 检索 / 带引用作答 / 回看原文
+python3 -m interfaces.cli search "RRF 的 k 常量默认取多少" --db .mkg/mkg.db
+python3 -m interfaces.cli ask   "多 Agent 共享知识库分几个阶段" --db .mkg/mkg.db
+python3 -m interfaces.cli show  "concepts/rrf-fusion.md#c2" --db .mkg/mkg.db --vault vault
+
+# ⑤ 评测（固定测试集 → Recall@5 / MRR / faithfulness）
+python3 -m interfaces.cli eval --db .mkg/mkg.db --questions benchmarks/questions.jsonl
 ```
 
-检索结果示例（引用可回指原文段落 `文件#锚点`）：
+用示例 vault 一次跑完并看全部能力（含记忆与交接）：
 
-```
-[1] 混合检索用 BM25 抓精确命中、向量抓语义相近，再用 RRF 融合与重排。
-    —— concepts/rag.md#rag
-```
-
-## OKF 知识约定
-
-`vault/**/*.md` 的 frontmatter 至少包含：
-
-```yaml
----
-type: concept            # concept | howto | reference | decision | metric
-title: RAG 与混合检索
-tags: [rag, retrieval]
-summary: 一句话摘要
----
+```bash
+bash scripts/quickstart.sh          # 初始化临时库、编译示例 vault、跑检索/作答/评测，最后跑全量测试
 ```
 
-`vault/index.md` 是唯一入口（one index, one truth），所有知识文件都从这里链接。
+安装为命令（可选，需允许本地安装）：
 
-## CLI
+```bash
+python3 -m venv .venv && . .venv/bin/activate && pip install -e .
+mkg search "强制引用" --db .mkg/mkg.db
+```
 
-| 命令 | 说明 |
+数据库与索引是本地产物（`.mkg/`、`*.db`），已在 `.gitignore` 中排除，不会进版本库。
+
+## 架构
+
+```
+OKF vault (Markdown + YAML frontmatter + index.md, git-native)
+   │  vault.check / vault.write_index
+   ▼
+compiler: 结构感知分块(标题+段落, 行号锚点) → 摘要/概念(frontmatter) → 确定性哈希嵌入
+   │
+   ▼
+SQLite: documents / chunks / vectors / memories / handoffs      ← storage.py
+   │
+   ├── retrieval: BM25 ─┐
+   │             向量  ─┼→ RRF(k=60) → 启发式重排 → Hit(path#cN, Lx-Ly)
+   │             图邻近┘  (可选，默认关闭，关闭不退化)
+   │        └→ answer: 抽句 + 逐句强制引用；无依据直接拒答
+   │        └→ evaluate: Recall@k / MRR / faithfulness
+   │
+   ├── memory: MemoryRecord(kind, source_agent, scope, confidence, timestamp)
+   │          共享读写 + 记录级可见性 + 目录级文件隔离 + Markdown 镜像
+   └── handoff: HandoffRecord(from→to, task, summary, memory_ids, knowledge_refs, fingerprint)
+                JSON 落盘 + created/accepted 状态机
+   │
+   ▼
+interfaces: CLI (mkg ...) ＋ MCP stdio server (kb_search / kb_answer / memory_* / handoff_* / vault_check)
+```
+
+## OKF 约定
+
+- 每个知识文件是 Markdown + YAML frontmatter，必填 `type`（`concept` / `howto` / `reference` / `decision` / `metric`）与 `title`，推荐 `id`、`summary`、`tags`、`links`、`updated`。
+- `index.md` 是唯一入口，由 `mkg vault index` 从 frontmatter 生成（幂等、无时间戳）。
+- `links` 填写其它文档的 `id`，编译后成为图邻近通道的边。
+- frontmatter 只支持扁平键值、行内列表与块列表（刻意不引入 PyYAML）。
+
+示例 vault：`examples/vault/`（9 篇文档，覆盖 OKF、混合检索、RRF、编译管线、引用护栏、记忆模型、路线图、交接记录、指标基线）。
+
+## 检索与引用
+
+| 通道 | 作用 | 实现 |
+|------|------|------|
+| BM25 | 精确命中：报错码、常量、字段名 | Okapi BM25（k1=1.5, b=0.75），ASCII 词 + CJK bigram |
+| 向量 | 语义命中：改写、近义 | 512 维确定性哈希嵌入 + 领域同义词扩展，L2 归一化 |
+| 图邻近 | 跨文档补充（可选） | frontmatter `links` 建边，权重 0.5，默认关闭 |
+
+- 融合：RRF `Σ 1/(60 + rank)`；重排：`0.6*归一化RRF + 0.4*(0.6*词覆盖 + 0.25*短语命中 + 0.15*向量分)`。
+- 每条结果带 `citation`（`path#cN`）与 `locator`（`path#Lx-Ly`），`mkg show` 直接打开原文行区间。
+- 作答逐句引用；命中分数低于阈值或没有句子能挂引用时返回「知识库中没有足够依据回答该问题」，绝不编造。
+- faithfulness 的机器判定：句子是引用块的原文子串且引用可解析，才算忠实。
+
+> 语义通道默认用「确定性哈希嵌入 + 同义词表」，是为了离线可复现与测试稳定，**不是** BGE 级别模型。
+> 接入真实模型只需实现同签名的 `embed()` 并重编译（嵌入版本参与索引指纹，换模型必须重编译）。
+
+## 多 Agent 共享
+
+统一记忆模型（`memory/model.py`）：
+
+| 字段 | 说明 |
 |------|------|
-| `mkg init [--with-samples]` | 初始化 OKF vault / `index.md` |
-| `mkg validate` | 校验 type 与入口链接 |
-| `mkg compile` | 编译分块、向量、互连 wiki、manifest |
-| `mkg search "查询" [-k N]` | 混合检索，返回 JSON（含 citation） |
-| `mkg ask "问题" [--json]` | 抽取式回答 + 强制引用 |
-| `mkg memory add/list` | 共享记忆写入/查询（kind/scope/agent） |
-| `mkg handoff create/list/resume` | Agent 交接记录与续接 |
-| `mkg serve` | 启动 MCP stdio server |
+| kind | `memory`（过程事实）/ `knowledge`（领域知识）/ `skill`（可复用流程） |
+| source_agent | 写入者，用于追溯 |
+| scope | `private`（仅 owner）/ `readonly`（全员可读）/ `shared`（全员可读，owner 可写） |
+| confidence | 0~1，来源可信度，低值需复核 |
+| created_at / updated_at | 时间戳；`timestamp` 取 updated_at |
 
-公共参数：`--root`（默认 `MKG_HOME` 或当前目录）、`--vault`、`--db`。
-
-### 多 Agent 记忆与交接
+隔离有两道：store 层校验（非 owner 覆盖会被 `PermissionError` 拒绝）+ 目录级落盘 `memories/<kind>/<owner>/<id>.md`（git 可 diff、可审计）。同一个 owner 的 `kind+title` 生成稳定 id，重复写入即更新，不会产生同义重复记录。
 
 ```bash
-# Agent A 沉淀一条团队技能
-mkg memory add --kind skill --scope team --agent claude-code \
-  --content "排查连接失败先看防火墙与安全组" --tags ops
-
-# Agent A 交办给 Agent B（自动带上 B 可见的共享记忆快照）
-mkg handoff create --from-agent claude-code --to-agent codex \
-  --task "继续完成检索优化" --summary "编译与检索已就绪"
-
-# Agent B 续接（默认确认最新 open 交接）
-mkg handoff resume --agent codex
+python3 -m interfaces.cli memory write --db .mkg/mkg.db --root memories \
+  --agent codex --kind skill --title "检索无结果排查顺序" \
+  --content "先查分块，再查 BM25 与向量通道，最后才怀疑模型。" \
+  --scope shared --confidence 0.9
+python3 -m interfaces.cli memory search "排查顺序" --db .mkg/mkg.db --root memories --agent claude
 ```
+
+交接（`handoff/`）只搬指针不搬正文：记录 `memory_ids`、`knowledge_refs`、`vault_fingerprint`，只有 `to_agent` 本人能 `accept`。
+
+```bash
+python3 -m interfaces.cli handoff create --db .mkg/mkg.db --root handoffs \
+  --from codex --to claude --task "阶段 2 收尾" --summary "记忆层已完成，请接续 MCP 暴露" \
+  --knowledge-refs "references/multi-agent-roadmap.md#c2" --memory-ids mem_xxx
+python3 -m interfaces.cli handoff accept --db .mkg/mkg.db --root handoffs --id handoff_xxx --agent claude
+```
+
+一致性：检索是纯函数，同一索引指纹 + 同一查询 + 同一参数，不同 Agent 的结果逐字相同（`tests/test_multiagent.py` 断言）。
 
 ## MCP 接入
 
-`mkg serve` 通过 stdio 提供 MCP 工具，任何 MCP 客户端（opencode / Claude Code / Codex 等）都可统一接入：
+```bash
+python3 -m interfaces.mcp_server --db .mkg/mkg.db --vault examples/vault --agent codex
+```
 
-- `mkg_search`、`mkg_ask`
-- `mkg_memory_add`、`mkg_memory_list`
-- `mkg_handoff_create`、`mkg_handoff_resume`
+stdio + JSON-RPC 2.0（行分隔），工具：`kb_search`、`kb_answer`、`memory_write`、`memory_list`、`memory_search`、`handoff_create`、`handoff_list`、`vault_check`。
 
-MCP 客户端配置示例（以 opencode `opencode.json` 为例）：
+MCP 客户端配置示例（Claude Code / Codex / opencode 通用形态）：
 
 ```json
 {
-  "mcp": {
+  "mcpServers": {
     "mkg": {
-      "type": "local",
-      "command": ["python3", "-m", "mkg.cli", "serve", "--root", "/path/to/kb"],
-      "enabled": true
+      "command": "python3",
+      "args": ["-m", "interfaces.mcp_server",
+               "--db", ".mkg/mkg.db", "--vault", "examples/vault", "--agent", "claude"]
     }
   }
 }
 ```
 
-## 架构
+## 评测基线
+
+固定测试集：`benchmarks/questions.jsonl`（8 题：精确 3 / 语义 3 / 跨文档聚合 2），基线：`benchmarks/baseline.json`。
+
+| 指标 | 基线（示例 vault，hybrid，k=5） |
+|------|------|
+| Recall@5 | 1.000 |
+| MRR | 1.000 |
+| hit_rate | 1.000 |
+| faithfulness | 1.000 |
+| answer_rate | 1.000 |
+
+按类型：exact / semantic / aggregate 三组均为 Recall=1.000、MRR=1.000。
+
+> 示例 vault 只有 9 篇文档、测试集就是为它设计的，满分只说明管线在该规模下没有结构缺陷，**不代表真实语料上的表现**。
+> 换到自己的 vault 后，先扩充 `benchmarks/questions.jsonl`（标注 `expected_docs`）再跑 `mkg eval`，让数字说话。
+
+## 目录
 
 ```
-vault/ (OKF, Git-native)              .mkg/index.db (SQLite)
-  ├─ index.md 唯一入口                     ▲
-  └─ **/*.md + frontmatter                 │
-        │                                  │
-        └── compiler ── chunk + embed ─────┘
-               ├─ vault/_wiki/  互连 wiki
-               └─ .mkg/manifest.json
-                         │
-   retrieval: BM25 + 向量 → RRF → rerank → path#anchor
-                         │
-             ┌───────────┼────────────┐
-           CLI         MCP stdio    memory/handoff
+vault/        OKF 文档层（frontmatter 解析、校验、index.md）
+compiler/     分词、结构分块、嵌入、编译入库
+retrieval/    BM25 / 向量 / 图通道、RRF、重排、检索、作答、评测
+memory/       统一记忆模型与共享库
+handoff/      交接记录
+interfaces/   CLI 与 MCP server
+storage.py    共享 SQLite schema
+examples/vault  示例 OKF 知识库
+benchmarks/   固定测试集与基线
+tests/        79 个 unittest（零依赖）
+docs/issue-1/ 需求文档、方案设计、任务拆解
+bin/mkg       免安装的命令包装
+scripts/quickstart.sh  一键演示
 ```
 
-模块：`vault` / `chunking` / `compiler` / `bm25` / `embedding` / `retrieval` /
-`memory` / `handoff` / `cli` / `mcp_server`。
-
-## 测试与指标基线
+## 测试
 
 ```bash
-python3 -m unittest discover -s tests -t . -v
-python3 -m tests.metrics_baseline
+python3 -m unittest discover -s tests -v
 ```
 
-固定测试集给出 `Recall@k` / `MRR` 基线，当前示例库为 `recall@3=1.0, mrr=1.0`。
+## 已知边界
 
-## 设计边界（本期）
+- 单机本地优先：SQLite + 暴力向量扫描，适合个人/小团队量级（万级块以内）；更大规模换向量库即可。
+- 语义通道是确定性近似方案，跨语言/深层改写能力弱于 BGE-M3 等模型；接口已预留替换点。
+- 阶段 3（GraphRAG 建图、记忆融合与技能沉淀自动化）不做；团队多租户 RBAC 与审计报表后置。
+- 未引入 OpenViking（AGPL-3.0），避免许可证传染风险。
 
-- 默认向量为确定性 hashing embedder（零依赖）；接口可替换为 BGE 等外部模型。
-- 团队多租户 RBAC / 审计报表、GraphRAG、自我演化后置。
-- 引入 AGPL 依赖（如 OpenViking）前需先做开源合规评估。
+## 许可
 
-更完整的需求与方案见 [`docs/issue-1/spec.md`](docs/issue-1/spec.md) 与
-[`docs/issue-1/plan.md`](docs/issue-1/plan.md)。
-
-## License
-
-MIT
+MIT，见 [LICENSE](LICENSE)。
