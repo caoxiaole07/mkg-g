@@ -14,6 +14,7 @@ from typing import Dict, List, Optional
 
 from compiler.pipeline import compile_vault
 from handoff.store import HandoffStore
+from interfaces.http_server import run as run_http_server
 from memory.model import MemoryRecord
 from memory.store import MemoryStore
 from retrieval.answer import answer as build_answer
@@ -41,6 +42,29 @@ updated: 2026-12-03
 - 一篇文章只讲一个主题，标题层级保持三级以内。
 - 需要被检索到的结论单独成段，避免埋在大段叙述里。
 """
+
+
+SAMPLE_VAULT = Path(__file__).resolve().parents[1] / "examples" / "vault"
+
+
+def _copy_sample_docs(vault: Path) -> int:
+    """Copy the bundled example documents into ``vault`` without overwriting."""
+    if not SAMPLE_VAULT.is_dir():
+        raise FileNotFoundError(f"sample vault not found: {SAMPLE_VAULT}")
+    copied = 0
+    for source in sorted(SAMPLE_VAULT.rglob("*.md")):
+        relative = source.relative_to(SAMPLE_VAULT)
+        if relative.name == "index.md":  # regenerated from frontmatter below
+            continue
+        if any(part[:1] in (".", "_") for part in relative.parts):
+            continue  # skip generated wiki pages and hidden dirs, not sample content
+        target = vault / relative
+        if target.exists():
+            continue
+        target.parent.mkdir(parents=True, exist_ok=True)
+        target.write_text(source.read_text(encoding="utf-8"), encoding="utf-8")
+        copied += 1
+    return copied
 
 
 class CliUsageError(Exception):
@@ -81,6 +105,11 @@ def build_parser() -> argparse.ArgumentParser:
     _add_db(init)
     _add_json(init)
     init.add_argument("--force", action="store_true")
+    init.add_argument(
+        "--with-samples",
+        action="store_true",
+        help="copy the bundled example vault documents into the new vault",
+    )
     init.set_defaults(func=cmd_init)
 
     vault = sub.add_parser("vault", help="validate or re-index the vault")
@@ -124,6 +153,12 @@ def build_parser() -> argparse.ArgumentParser:
     _add_vault(show)
     _add_json(show)
     show.set_defaults(func=cmd_show)
+
+    serve = sub.add_parser("serve", help="run the HTTP API (health/search/ask) for evaluation")
+    _add_db(serve)
+    serve.add_argument("--host", default=os.environ.get("MKG_HOST", "127.0.0.1"))
+    serve.add_argument("--port", type=int, default=int(os.environ.get("MKG_PORT", "8000")))
+    serve.set_defaults(func=cmd_serve)
 
     memory = sub.add_parser("memory", help="shared memory records")
     memory_sub = memory.add_subparsers(dest="memory_command", required=True, parser_class=_Parser)
@@ -205,9 +240,14 @@ def cmd_init(args) -> int:
     starter = vault / "concepts" / "getting-started.md"
     if not starter.exists():
         starter.write_text(STARTER_DOC, encoding="utf-8")
+    samples = _copy_sample_docs(vault) if args.with_samples else 0
     index_path = Vault(vault).write_index()
-    payload = {"vault": str(vault), "index": index_path, "starter": str(starter)}
-    _emit(payload, args.json, [f"vault: {vault}", f"index: {index_path}", "next: mkg compile"])
+    payload = {"vault": str(vault), "index": index_path, "starter": str(starter), "samples": samples}
+    human = [f"vault: {vault}", f"index: {index_path}"]
+    if args.with_samples:
+        human.append(f"samples: {samples} documents copied from {SAMPLE_VAULT}")
+    human.append("next: mkg compile")
+    _emit(payload, args.json, human)
     return 0
 
 
@@ -309,6 +349,10 @@ def cmd_show(args) -> int:
     human += [f"{hit.start_line + offset}: {line}" for offset, line in enumerate(excerpt)]
     _emit(payload, args.json, human)
     return 0
+
+
+def cmd_serve(args) -> int:
+    return run_http_server(args.db, args.host, args.port)
 
 
 def _split_arg(value: str) -> List[str]:

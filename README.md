@@ -2,7 +2,7 @@
 
 以 **OKF（Open Knowledge Format）** 为知识载体、参考 **sage-wiki** 的编译与三通道检索思想做的轻量 Python 实现：
 个人 OKF vault → 编译管线 → BM25 + 向量（可选图邻近）混合检索 → RRF 融合 + 重排 → **强制引用溯源** →
-多 Agent 共享记忆（memory / knowledge / skill）与 **handoff 交接**，对外提供 **CLI + MCP**。
+多 Agent 共享记忆（memory / knowledge / skill）与 **handoff 交接**，对外提供 **CLI + MCP + HTTP**。
 
 只依赖 Python 标准库（3.10+），不需要 pip 安装、不需要联网、不需要模型下载，一条命令即可跑通。
 
@@ -17,8 +17,10 @@
 ```bash
 git clone <repo> && cd mkg-g
 
-# ① 建你自己的 vault（已存在则跳过；示例 vault 见 examples/vault）
+# ① 建你自己的 vault（已存在则跳过；想直接带示例语料就用 --with-samples）
 python3 -m interfaces.cli init --vault vault --db .mkg/mkg.db
+# 等价于手工执行：cp -r examples/vault/* vault/ 然后 vault index
+python3 -m interfaces.cli init --vault vault --with-samples --db .mkg/mkg.db
 
 # ② 校验 OKF + 重新生成唯一入口 index.md
 python3 -m interfaces.cli vault check --vault vault
@@ -74,7 +76,7 @@ SQLite: documents / chunks / vectors / memories / handoffs      ← storage.py
                 JSON 落盘 + created/accepted 状态机
    │
    ▼
-interfaces: CLI (mkg ...) ＋ MCP stdio server (kb_search / kb_answer / memory_* / handoff_* / vault_check)
+interfaces: CLI (mkg ...) ＋ MCP stdio server ＋ HTTP API (mkg serve: /health、/search、/ask)
 ```
 
 ## OKF 约定
@@ -157,6 +159,31 @@ MCP 客户端配置示例（Claude Code / Codex / opencode 通用形态）：
 }
 ```
 
+## HTTP 服务（评估用）
+
+合入前想直接点开看效果，可以起一个只读 HTTP 服务（标准库 `http.server`，零新增依赖）：
+
+```bash
+# ① 准备可检索内容（带示例语料；也可换成你自己的 vault）
+python3 -m interfaces.cli init --vault /tmp/vault --with-samples --db /tmp/mkg.db
+python3 -m interfaces.cli compile --vault /tmp/vault --db /tmp/mkg.db
+
+# ② 启动服务；默认只监听 127.0.0.1，需要对外访问时显式 --host 0.0.0.0
+python3 -m interfaces.cli serve --db /tmp/mkg.db --host 127.0.0.1 --port 8000
+```
+
+| 接口 | 说明 | 示例 |
+|------|------|------|
+| `GET /health` | 索引状态：指纹、文档数、块数 | `curl -s localhost:8000/health` |
+| `GET /search?q=&k=5` | 混合检索结果，每条带 `path#cN` 引用与 `path#Lx-Ly` 行号 | `curl -s 'localhost:8000/search?q=RRF&k=3'` |
+| `GET /ask?q=&k=5` | 抽取式作答：逐句引用；无依据时返回拒答文案 | `curl -s 'localhost:8000/ask?q=RRF+的+k+常量默认取多少'` |
+| `GET /` | 极简 HTML 页面，手动输入问题查看 JSON 结果 | 浏览器打开 `http://localhost:8000/` |
+
+- `/search`、`/ask` 同时接受 `POST {"query": "...", "k": 5}`，便于脚本调用。
+- 服务**只读**：不写索引、记忆或交接记录；查询上限 500 字符、`k` 上限 20、请求体上限 8 KB。
+- 默认绑定 `127.0.0.1` 是为了避免把个人知识库裸奔到公网；部署到临时环境时由部署方显式指定 `--host 0.0.0.0`，并自行加上访问控制。
+- 索引为空时 `/health` 返回 `status: "empty_index"`，`/ask` 正常拒答，不会 500。
+
 ## 评测基线
 
 固定测试集：`benchmarks/questions.jsonl`（12 题：精确 3 / 语义 3 / 跨文档聚合 2 / 负样本 4），基线：`benchmarks/baseline.json`。
@@ -183,11 +210,11 @@ compiler/     分词、结构分块、嵌入、编译入库
 retrieval/    BM25 / 向量 / 图通道、RRF、重排、检索、作答、评测
 memory/       统一记忆模型与共享库
 handoff/      交接记录
-interfaces/   CLI 与 MCP server
+interfaces/   CLI、MCP server 与 HTTP 服务（mkg serve）
 storage.py    共享 SQLite schema
 examples/vault  示例 OKF 知识库
 benchmarks/   固定测试集与基线
-tests/        94 个 unittest（零依赖）
+tests/        105 个 unittest（零依赖）
 docs/issue-1/ 需求文档、方案设计、任务拆解
 bin/mkg       免安装的命令包装
 scripts/quickstart.sh  一键演示

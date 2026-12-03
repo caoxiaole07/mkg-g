@@ -118,6 +118,21 @@ class ServeTest(unittest.TestCase):
         status, payload, _ = self._request(f"/search?q={too_long}")
         self.assertEqual(status, 400)
 
+    def test_internal_error_is_isolated_to_one_request(self):
+        from unittest import mock
+
+        broken = mock.Mock()
+        broken.fingerprint = "test"
+        broken.search.side_effect = RuntimeError("boom")
+        with mock.patch.object(self.server, "retriever", broken):
+            status, payload, _ = self._request("/search?q=RRF")
+        self.assertEqual(status, 500)
+        self.assertIn("error", payload)
+
+        status, payload, _ = self._request("/health")  # service survived
+        self.assertEqual(status, 200)
+        self.assertEqual(payload["status"], "ok")
+
     def test_unknown_path_returns_404(self):
         status, payload, _ = self._request("/nope")
         self.assertEqual(status, 404)

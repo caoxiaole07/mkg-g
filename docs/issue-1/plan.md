@@ -31,8 +31,9 @@ handoff/          Agent 交接
   store.py        HandoffRecord（from→to、任务、快照、状态机）
         │
 interfaces/
-  cli.py          mkg init|vault|compile|search|ask|show|memory|handoff|eval|mcp
+  cli.py          mkg init|vault|compile|search|ask|show|serve|memory|handoff|eval|mcp
   mcp_server.py   MCP stdio server（initialize/tools/list/tools/call）
+  http_server.py  HTTP 评估服务（/health、/search、/ask；只读，标准库 http.server）
         │
 storage.py        共享 SQLite 连接与 schema
 benchmarks/       固定测试集 + 指标基线

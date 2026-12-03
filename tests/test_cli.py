@@ -151,6 +151,23 @@ class CliTest(unittest.TestCase):
         self.assertEqual(code, 0, out)
         self.assertEqual(json.loads(out)["documents"], 10)  # 9 samples + starter doc
 
+    def test_init_with_samples_skips_generated_wiki_pages(self):
+        from unittest import mock
+
+        sample = self.ws.root / "sample"
+        (sample / "concepts").mkdir(parents=True)
+        (sample / "concepts" / "a.md").write_text(
+            "---\nid: a\ntype: concept\ntitle: A\n---\n\n# A\n\n正文一段。\n", encoding="utf-8"
+        )
+        (sample / "_wiki").mkdir()
+        (sample / "_wiki" / "generated.md").write_text("# generated\n", encoding="utf-8")
+        vault = self.ws.root / "from-sample"
+        with mock.patch("interfaces.cli.SAMPLE_VAULT", sample):
+            code, out, _ = run(["init", "--vault", str(vault), "--with-samples", "--json"])
+        self.assertEqual(code, 0, out)
+        self.assertEqual(json.loads(out)["samples"], 1)
+        self.assertFalse((vault / "_wiki").exists())
+
     def test_serve_parser_defaults_to_localhost(self):
         from interfaces.cli import build_parser
 
