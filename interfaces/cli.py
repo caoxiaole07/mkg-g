@@ -99,6 +99,8 @@ def build_parser() -> argparse.ArgumentParser:
     _add_db(compile_cmd)
     _add_json(compile_cmd)
     compile_cmd.add_argument("--max-chars", type=int, default=600)
+    compile_cmd.add_argument("--wiki-dir", default="", help="where to write the compiled wiki (default <vault>/_wiki)")
+    compile_cmd.add_argument("--no-wiki", action="store_true", help="skip the interlinked wiki")
     compile_cmd.set_defaults(func=cmd_compile)
 
     search = sub.add_parser("search", help="hybrid search with citations")
@@ -226,13 +228,21 @@ def cmd_vault_index(args) -> int:
 
 
 def cmd_compile(args) -> int:
-    result = compile_vault(args.vault, args.db, max_chars=args.max_chars)
+    result = compile_vault(
+        args.vault,
+        args.db,
+        max_chars=args.max_chars,
+        wiki_root=args.wiki_dir,
+        emit_wiki=not args.no_wiki,
+    )
     payload = result.as_dict()
     human = [
         f"documents: {result.documents}",
         f"chunks: {result.chunks}",
         f"fingerprint: {result.fingerprint}",
     ]
+    if result.wiki:
+        human.append(f"wiki: {result.wiki.root} ({result.wiki.pages} pages)")
     human += [f"error: {item}" for item in result.errors]
     _emit(payload, args.json, human)
     return 0

@@ -9,12 +9,9 @@ venv/
 
 # Derived artifacts (never commit)
 _wiki/
-
-# Local runtime artifacts (never commit)
 *.db
 *.db-wal
 *.db-shm
-.mkg/
 .cache/
 logs/
 *.log

@@ -131,3 +131,51 @@ class CompileTest(unittest.TestCase):
 
 if __name__ == "__main__":
     unittest.main()
+
+
+class WikiEmitTest(unittest.TestCase):
+    def setUp(self):
+        self.ws = TempWorkspace()
+
+    def tearDown(self):
+        self.ws.cleanup()
+
+    def test_compile_emits_interlinked_wiki(self):
+        vault = self.ws.copy_example_vault()
+        wiki_root = self.ws.root / "wiki"
+        result = compile_vault(str(vault), self.ws.db_path, wiki_root=str(wiki_root))
+        self.assertIsNotNone(result.wiki)
+        self.assertGreaterEqual(result.wiki.concepts, 5)
+        index_text = (wiki_root / "index.md").read_text(encoding="utf-8")
+        self.assertIn("concepts/", index_text)
+        self.assertIn("docs/", index_text)
+
+        concept_pages = list((wiki_root / "concepts").glob("*.md"))
+        self.assertTrue(concept_pages)
+        self.assertIn("../docs/", concept_pages[0].read_text(encoding="utf-8"))
+
+        doc_pages = list((wiki_root / "docs").glob("*.md"))
+        self.assertEqual(len(doc_pages), 9)
+        rrf_page = [page for page in doc_pages if "rrf" in page.name][0]
+        text = rrf_page.read_text(encoding="utf-8")
+        self.assertIn("concepts/rrf-fusion.md", text)
+        self.assertIn("#c1", text)
+        self.assertIn("相关文档", text)
+
+    def test_wiki_rebuild_is_deterministic_and_does_not_leak_into_vault(self):
+        vault = self.ws.copy_example_vault()
+        wiki_root = self.ws.root / "wiki"
+        compile_vault(str(vault), self.ws.db_path, wiki_root=str(wiki_root))
+        first = (wiki_root / "index.md").read_text(encoding="utf-8")
+        compile_vault(str(vault), self.ws.db_path, wiki_root=str(wiki_root))
+        second = (wiki_root / "index.md").read_text(encoding="utf-8")
+        self.assertEqual(first, second)
+        report = Vault(vault).check()
+        self.assertTrue(report.ok, report.errors)
+        self.assertEqual(report.documents, 9)
+
+    def test_wiki_can_be_disabled(self):
+        vault = self.ws.copy_example_vault()
+        result = compile_vault(str(vault), self.ws.db_path, wiki_root=str(self.ws.root / "wiki"), emit_wiki=False)
+        self.assertIsNone(result.wiki)
+        self.assertFalse((self.ws.root / "wiki").exists())

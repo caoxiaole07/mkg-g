@@ -13,6 +13,7 @@ from compiler.chunker import (
     chunk_document,
 )
 from compiler.embedder import DEFAULT_DIM, EMBEDDER_VERSION, HashingEmbedder
+from compiler.wiki import WikiReport, build_wiki
 from storage import connect, reset_index, set_meta
 from vault.okf import Vault
 
@@ -28,6 +29,7 @@ class CompiledIndex:
     errors: List[str] = field(default_factory=list)
     warnings: List[str] = field(default_factory=list)
     db_path: str = ""
+    wiki: Optional[WikiReport] = None
 
     def as_dict(self) -> Dict[str, object]:
         return {
@@ -40,6 +42,7 @@ class CompiledIndex:
             "errors": self.errors,
             "warnings": self.warnings,
             "db_path": self.db_path,
+            "wiki": self.wiki.as_dict() if self.wiki else None,
         }
 
 
@@ -63,6 +66,8 @@ def compile_vault(
     embedder: Optional[object] = None,
     max_chars: int = DEFAULT_MAX_CHARS,
     overlap_paragraphs: int = DEFAULT_OVERLAP_PARAGRAPHS,
+    wiki_root: Optional[str] = "",
+    emit_wiki: bool = True,
 ) -> CompiledIndex:
     """Rebuild the whole index. Compilation is a pure function of the vault."""
     embedder = embedder or HashingEmbedder()
@@ -78,8 +83,10 @@ def compile_vault(
         reset_index(conn)
         fingerprint_entries: List[tuple] = []
         chunk_total = 0
+        chunks_by_doc = {}
         for doc in documents:
             chunks = chunk_document(doc, max_chars=max_chars, overlap_paragraphs=overlap_paragraphs)
+            chunks_by_doc[doc.path] = chunks
             chunk_total += len(chunks)
             fingerprint_entries.append([doc.path, doc.checksum, len(chunks)])
             conn.execute(
@@ -124,6 +131,10 @@ def compile_vault(
     finally:
         conn.close()
 
+    wiki = None
+    if emit_wiki and documents:
+        wiki = build_wiki(vault_root, documents, chunks_by_doc, root=wiki_root or "")
+
     return CompiledIndex(
         ok=report.ok,
         documents=len(documents),
@@ -134,4 +145,5 @@ def compile_vault(
         errors=list(report.errors),
         warnings=list(report.warnings),
         db_path=db_path,
+        wiki=wiki,
     )

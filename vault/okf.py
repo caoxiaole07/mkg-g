@@ -94,7 +94,10 @@ class Vault:
         files: List[Path] = []
         for path in sorted(self.root.rglob("*.md")):
             rel_parts = path.relative_to(self.root).parts
-            if any(part.startswith(".") or part in ("node_modules", "__pycache__") for part in rel_parts):
+            if any(
+                part.startswith(".") or part.startswith("_") or part in ("node_modules", "__pycache__")
+                for part in rel_parts
+            ):
                 continue
             if path.name == INDEX_FILENAME:
                 continue
