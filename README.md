@@ -159,7 +159,7 @@ MCP 客户端配置示例（Claude Code / Codex / opencode 通用形态）：
 
 ## 评测基线
 
-固定测试集：`benchmarks/questions.jsonl`（8 题：精确 3 / 语义 3 / 跨文档聚合 2），基线：`benchmarks/baseline.json`。
+固定测试集：`benchmarks/questions.jsonl`（12 题：精确 3 / 语义 3 / 跨文档聚合 2 / 负样本 4），基线：`benchmarks/baseline.json`。
 
 | 指标 | 基线（示例 vault，hybrid，k=5） |
 |------|------|
@@ -168,8 +168,9 @@ MCP 客户端配置示例（Claude Code / Codex / opencode 通用形态）：
 | hit_rate | 1.000 |
 | faithfulness | 1.000 |
 | answer_rate | 1.000 |
+| refusal_rate | 1.000 |
 
-按类型：exact / semantic / aggregate 三组均为 Recall=1.000、MRR=1.000。
+按类型：exact / semantic / aggregate 三组均为 Recall=1.000、MRR=1.000；负样本组必须全部拒答。
 
 > 示例 vault 只有 9 篇文档、测试集就是为它设计的，满分只说明管线在该规模下没有结构缺陷，**不代表真实语料上的表现**。
 > 换到自己的 vault 后，先扩充 `benchmarks/questions.jsonl`（标注 `expected_docs`）再跑 `mkg eval`，让数字说话。
@@ -186,7 +187,7 @@ interfaces/   CLI 与 MCP server
 storage.py    共享 SQLite schema
 examples/vault  示例 OKF 知识库
 benchmarks/   固定测试集与基线
-tests/        79 个 unittest（零依赖）
+tests/        94 个 unittest（零依赖）
 docs/issue-1/ 需求文档、方案设计、任务拆解
 bin/mkg       免安装的命令包装
 scripts/quickstart.sh  一键演示

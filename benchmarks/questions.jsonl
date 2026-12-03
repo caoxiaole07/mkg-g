@@ -6,3 +6,7 @@
 {"id": "q06", "type": "semantic", "query": "文本太长塞不进模型上下文的时候该怎么切", "expected_docs": ["concepts/compile-pipeline.md"], "expect_terms": ["分块"], "notes": "语义类：分块策略"}
 {"id": "q07", "type": "aggregate", "query": "多 Agent 共享知识库分几个阶段，每个阶段交付什么", "expected_docs": ["references/multi-agent-roadmap.md", "decisions/agent-memory-model.md"], "expect_terms": ["阶段"], "notes": "跨文档聚合类：路线图 + 记忆模型"}
 {"id": "q08", "type": "aggregate", "query": "检索质量用什么指标衡量，目标值是多少", "expected_docs": ["metrics/retrieval-baseline.md", "concepts/hybrid-retrieval.md"], "expect_terms": ["Recall"], "notes": "跨文档聚合类：指标定义 + 检索通道"}
+{"id": "q09", "type": "negative", "query": "宇宙的年龄是多少", "expected_docs": [], "notes": "负样本：知识库无此内容，必须拒答"}
+{"id": "q10", "type": "negative", "query": "N 等于多少", "expected_docs": [], "notes": "负样本：仅含泛化词，必须拒答"}
+{"id": "q11", "type": "negative", "query": "今天北京的天气怎么样", "expected_docs": [], "notes": "负样本：无关领域，必须拒答"}
+{"id": "q12", "type": "negative", "query": "如何修理一台柴油拖拉机", "expected_docs": [], "notes": "负样本：无关领域，必须拒答"}

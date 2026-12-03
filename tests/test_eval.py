@@ -25,7 +25,7 @@ class EvaluateTest(unittest.TestCase):
 
     def test_every_question_type_is_present(self):
         types = {q["type"] for q in self.questions}
-        self.assertEqual(types, {"exact", "semantic", "aggregate"})
+        self.assertEqual(types, {"exact", "semantic", "aggregate", "negative"})
 
     def test_fixed_set_met_its_baseline(self):
         metrics = self.report["metrics"]
@@ -36,10 +36,18 @@ class EvaluateTest(unittest.TestCase):
 
     def test_every_question_is_answered_with_citations(self):
         for row in self.report["per_question"]:
+            if row["type"] == "negative":
+                self.assertTrue(row["refused"], row)
+                self.assertFalse(row["citations"], row)
+                continue
             self.assertTrue(row["hit"], row)
             self.assertGreater(row["recall"], 0.0, row)
             self.assertTrue(row["citations"], row)
             self.assertAlmostEqual(row["faithfulness"], 1.0, places=6, msg=str(row))
+
+    def test_negative_questions_are_all_refused(self):
+        self.assertGreaterEqual(self.report["negative_questions"], 3)
+        self.assertAlmostEqual(self.report["metrics"]["refusal_rate"], 1.0)
 
     def test_report_is_json_serialisable(self):
         payload = json.dumps(self.report, ensure_ascii=False)

@@ -20,7 +20,12 @@ MIN_SENTENCE_CHARS = 6
 GENERIC_TERMS = {
     "默认", "一般", "可能", "可以", "需要", "使用", "进行", "通过", "这个", "那个",
     "如何", "怎么", "什么", "多少", "哪些", "时候", "是否", "我们", "它们", "一个",
+    "等于", "参数", "默认值",
 }
+# CJK bigrams that straddle function words are grammatical bridges, not evidence.
+# Dropping them stops "宇宙的年龄是多少" from matching the "是多" inside an
+# unrelated sentence such as "交接是多 Agent 协作的断点续传".
+BRIDGE_CHARS = set("的了是在和与及而也都就这那么多少如何怎什哪时候需要可以于等")
 REFUSAL_TEXT = "知识库中没有足够依据回答该问题。"
 SENTENCE_SPLIT_RE = re.compile(r"(?<=[。！？!?；;])|\n+")
 
@@ -59,6 +64,20 @@ def _split_sentences(text: str) -> List[str]:
     return [part.strip() for part in SENTENCE_SPLIT_RE.split(text) if part and part.strip()]
 
 
+def _evidence_terms(question: str) -> set:
+    """Query terms that can justify quoting a sentence.
+
+    Bigrams containing function words (的/是/多/...), generic question words and
+    bridging terms are removed so a single grammatical overlap cannot turn an
+    unrelated sentence into a "supported" answer.
+    """
+    return {
+        term
+        for term in query_terms(question)
+        if term not in GENERIC_TERMS and not (set(term) & BRIDGE_CHARS)
+    }
+
+
 def _idf_table(retriever: HybridRetriever) -> Dict[str, float]:
     """Document frequency over the compiled chunks, for sentence relevance."""
     cached = getattr(retriever, "_answer_idf", None)
@@ -91,7 +110,7 @@ def answer(
             hits=hits,
         )
 
-    terms = set(query_terms(question)) or {token for token in normalize(question).split() if token}
+    terms = _evidence_terms(question)
     numeric_terms = {term for term in terms if any(ch.isdigit() for ch in term)}
     idf = _idf_table(retriever)
 

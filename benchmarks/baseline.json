@@ -1,6 +1,7 @@
 {
   "k": 5,
-  "questions": 8,
+  "questions": 12,
+  "negative_questions": 4,
   "index_fingerprint": "0f8982d85be388647d9bb46e8e8e5af461ea29fb22ed29fbcc9d6822ecf68fbd",
   "embedder_version": "hashing-char-v1",
   "metrics": {
@@ -8,7 +9,8 @@
     "mrr": 1.0,
     "hit_rate": 1.0,
     "faithfulness": 1.0,
-    "answer_rate": 1.0
+    "answer_rate": 1.0,
+    "refusal_rate": 1.0
   },
   "by_type": {
     "exact": {
@@ -47,12 +49,11 @@
       "mrr": 1.0,
       "hit": true,
       "citations": [
-        "concepts/rrf-fusion.md#c2",
-        "concepts/rrf-fusion.md#c1"
+        "concepts/rrf-fusion.md#c2"
       ],
       "answer_supported": true,
       "faithfulness": 1.0,
-      "answer_text": "k 是平滑常量，业界默认取 60。 [concepts/rrf-fusion.md#c2]\nRRF（Reciprocal Rank Fusion）是混合检索的默认融合器。 [concepts/rrf-fusion.md#c1]"
+      "answer_text": "k 是平滑常量，业界默认取 60。 [concepts/rrf-fusion.md#c2]"
     },
     {
       "id": "q02",
@@ -141,12 +142,12 @@
       "mrr": 1.0,
       "hit": true,
       "citations": [
-        "decisions/agent-memory-model.md#c1",
-        "decisions/agent-memory-model.md#c5"
+        "decisions/agent-memory-model.md#c5",
+        "decisions/agent-memory-model.md#c1"
       ],
       "answer_supported": true,
       "faithfulness": 1.0,
-      "answer_text": "多个 Agent 共用一套记忆，不再各存一套。 [decisions/agent-memory-model.md#c1]\n阶段 2 交付物就是这套记忆模型、共享库读写、文件级隔离与 handoff 记录，验收标准是两个不同 Agent 查同一库结果一致、经验可复用。 [decisions/agent-memory-model.md#c5]"
+      "answer_text": "阶段 2 交付物就是这套记忆模型、共享库读写、文件级隔离与 handoff 记录，验收标准是两个不同 Agent 查同一库结果一致、经验可复用。 [decisions/agent-memory-model.md#c5]\n多个 Agent 共用一套记忆，不再各存一套。 [decisions/agent-memory-model.md#c1]"
     },
     {
       "id": "q06",
@@ -218,6 +219,66 @@
       "answer_supported": true,
       "faithfulness": 1.0,
       "answer_text": "- Recall@k：前 k 个结果里捡回了多少应该命中的文档，衡量别漏。 [metrics/retrieval-baseline.md#c2]\n- MRR：第一个相关结果排在第几位，取倒数后求平均，衡量好答案是否排第一。 [metrics/retrieval-baseline.md#c2]\n- faithfulness：答案里的每个断言是否被引用的原文支撑，衡量有没有编造。 [metrics/retrieval-baseline.md#c2]"
+    },
+    {
+      "id": "q09",
+      "type": "negative",
+      "query": "宇宙的年龄是多少",
+      "expected_docs": [],
+      "retrieved_docs": [],
+      "recall": 0.0,
+      "mrr": 0.0,
+      "hit": false,
+      "citations": [],
+      "answer_supported": false,
+      "refused": true,
+      "faithfulness": 1.0,
+      "answer_text": "知识库中没有足够依据回答该问题。"
+    },
+    {
+      "id": "q10",
+      "type": "negative",
+      "query": "N 等于多少",
+      "expected_docs": [],
+      "retrieved_docs": [],
+      "recall": 0.0,
+      "mrr": 0.0,
+      "hit": false,
+      "citations": [],
+      "answer_supported": false,
+      "refused": true,
+      "faithfulness": 1.0,
+      "answer_text": "知识库中没有足够依据回答该问题。"
+    },
+    {
+      "id": "q11",
+      "type": "negative",
+      "query": "今天北京的天气怎么样",
+      "expected_docs": [],
+      "retrieved_docs": [],
+      "recall": 0.0,
+      "mrr": 0.0,
+      "hit": false,
+      "citations": [],
+      "answer_supported": false,
+      "refused": true,
+      "faithfulness": 1.0,
+      "answer_text": "知识库中没有足够依据回答该问题。"
+    },
+    {
+      "id": "q12",
+      "type": "negative",
+      "query": "如何修理一台柴油拖拉机",
+      "expected_docs": [],
+      "retrieved_docs": [],
+      "recall": 0.0,
+      "mrr": 0.0,
+      "hit": false,
+      "citations": [],
+      "answer_supported": false,
+      "refused": true,
+      "faithfulness": 1.0,
+      "answer_text": "知识库中没有足够依据回答该问题。"
     }
   ]
 }

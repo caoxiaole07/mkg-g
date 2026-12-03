@@ -53,6 +53,18 @@ class AnswerTest(unittest.TestCase):
         self.assertEqual(result.sentences, [])
         self.assertIn("没有足够依据", result.text)
 
+    def test_bridging_bigram_does_not_produce_a_false_answer(self):
+        result = answer("宇宙的年龄是多少", self.retriever)
+        self.assertFalse(result.supported)
+        self.assertEqual(result.citations, [])
+        self.assertIn("没有足够依据", result.text)
+
+    def test_generic_terms_only_refuses(self):
+        result = answer("N 等于多少", self.retriever)
+        self.assertFalse(result.supported)
+        self.assertEqual(result.citations, [])
+        self.assertIn("没有足够依据", result.text)
+
     def test_answer_reports_citations(self):
         result = answer("handoff 记录有哪些字段", self.retriever)
         self.assertTrue(result.citations)
