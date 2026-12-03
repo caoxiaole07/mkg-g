@@ -1,0 +1,14 @@
+# local index / build state
+.mkg/
+__pycache__/
+*.py[cod]
+*.egg-info/
+build/
+dist/
+.venv/
+venv/
+.pytest_cache/
+.DS_Store
+
+# generated wiki can be rebuilt with `mkg compile`
+vault/_wiki/

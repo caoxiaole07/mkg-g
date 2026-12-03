@@ -1,0 +1,22 @@
+[build-system]
+requires = ["setuptools>=68"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "mkg"
+version = "0.1.0"
+description = "OKF-based personal knowledge base with multi-agent shared memory and handoff (MVP)"
+readme = "README.md"
+requires-python = ">=3.10"
+license = { text = "MIT" }
+authors = [{ name = "caoxiaole07" }]
+dependencies = []
+
+[project.scripts]
+mkg = "mkg.cli:main"
+
+[tool.setuptools.packages.find]
+include = ["mkg*"]
+
+[tool.setuptools.package-data]
+mkg = ["templates/*.md"]
