@@ -9,7 +9,7 @@ from __future__ import annotations
 import math
 import re
 from dataclasses import dataclass, field
-from typing import Dict, List, Optional
+from typing import Dict, List
 
 from compiler.tokenizer import normalize, query_terms, tokenize
 from retrieval.search import Hit, HybridRetriever
@@ -21,7 +21,6 @@ GENERIC_TERMS = {
     "默认", "一般", "可能", "可以", "需要", "使用", "进行", "通过", "这个", "那个",
     "如何", "怎么", "什么", "多少", "哪些", "时候", "是否", "我们", "它们", "一个",
 }
-MAX_SENTENCES_PER_HIT = 2
 REFUSAL_TEXT = "知识库中没有足够依据回答该问题。"
 SENTENCE_SPLIT_RE = re.compile(r"(?<=[。！？!?；;])|\n+")
 
@@ -93,7 +92,6 @@ def answer(
         )
 
     terms = set(query_terms(question)) or {token for token in normalize(question).split() if token}
-    content_terms = terms - GENERIC_TERMS
     numeric_terms = {term for term in terms if any(ch.isdigit() for ch in term)}
     idf = _idf_table(retriever)
 

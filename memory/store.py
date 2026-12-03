@@ -8,9 +8,8 @@ them by writing files directly.
 from __future__ import annotations
 
 import json
-import os
 from pathlib import Path
-from typing import Dict, List, Optional
+from typing import List, Optional
 
 from compiler.tokenizer import tokenize
 from memory.model import MemoryRecord

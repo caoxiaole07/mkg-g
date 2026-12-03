@@ -6,7 +6,7 @@ line range they came from so a citation can be opened in the source file.
 from __future__ import annotations
 
 from dataclasses import dataclass
-from typing import List, Optional, Tuple
+from typing import List, Tuple
 
 from vault.okf import OkfDocument
 

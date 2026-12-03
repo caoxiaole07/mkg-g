@@ -42,7 +42,15 @@ def tokenize(text: str) -> List[str]:
     return tokens
 
 
+GENERIC_QUERY_TERMS = {"如何", "怎么", "什么", "哪些", "多少", "是否", "时候", "需要", "可以"}
+
+
 def query_terms(text: str) -> List[str]:
     """Terms that are meaningful enough to justify quoting as evidence."""
-    generic = {"如何", "怎么", "什么", "哪些", "多少", "是否", "时候", "需要", "可以"}
-    return [token for token in tokenize(text) if token not in generic and len(token) > 1 or token.isdigit()]
+    terms: List[str] = []
+    for token in tokenize(text):
+        if token in GENERIC_QUERY_TERMS:
+            continue
+        if len(token) > 1 or token.isdigit():
+            terms.append(token)
+    return terms

@@ -1,7 +1,6 @@
 """Hybrid retriever: three channels, RRF fusion, rerank, citable hits."""
 from __future__ import annotations
 
-import json
 import struct
 from dataclasses import dataclass, field
 from typing import Dict, List, Optional

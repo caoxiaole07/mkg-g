@@ -240,6 +240,8 @@ def cmd_compile(args) -> int:
 
 def cmd_search(args) -> int:
     retriever = HybridRetriever(args.db)
+    if not retriever.fingerprint:
+        print(f"index is empty at {args.db}; run: mkg compile --vault <vault> --db {args.db}", file=sys.stderr)
     hits = retriever.search(args.query, k=args.k, graph=args.graph)
     payload = {
         "query": args.query,
@@ -258,6 +260,8 @@ def cmd_search(args) -> int:
 
 def cmd_ask(args) -> int:
     retriever = HybridRetriever(args.db)
+    if not retriever.fingerprint:
+        print(f"index is empty at {args.db}; run: mkg compile --vault <vault> --db {args.db}", file=sys.stderr)
     result = build_answer(args.query, retriever, k=args.k)
     payload = {"answer": result.as_dict(), "index_fingerprint": retriever.fingerprint}
     human = [result.text]

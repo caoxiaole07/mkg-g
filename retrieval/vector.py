@@ -1,7 +1,6 @@
 """Cosine-similarity search over pre-normalised embeddings (dense channel)."""
 from __future__ import annotations
 
-import math
 from typing import Dict, List, Tuple
 
 
