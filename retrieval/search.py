@@ -215,6 +215,10 @@ class HybridRetriever:
         self._load()
         return dict(self._documents)
 
+    def chunks(self) -> Dict[str, Dict[str, object]]:
+        self._load()
+        return dict(self._chunks)
+
     def graph(self) -> Dict[str, set]:
         self._load()
         return {node: set(neighbors) for node, neighbors in self._graph.items()}

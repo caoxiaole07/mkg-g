@@ -6,15 +6,21 @@ question the answer refuses instead of inventing text.
 """
 from __future__ import annotations
 
+import math
 import re
 from dataclasses import dataclass, field
 from typing import Dict, List, Optional
 
-from compiler.tokenizer import normalize, query_terms
+from compiler.tokenizer import normalize, query_terms, tokenize
 from retrieval.search import Hit, HybridRetriever
 
 MIN_SUPPORT_SCORE = 0.02
-MAX_SENTENCES = 4
+MAX_SENTENCES = 3
+MIN_SENTENCE_CHARS = 6
+GENERIC_TERMS = {
+    "默认", "一般", "可能", "可以", "需要", "使用", "进行", "通过", "这个", "那个",
+    "如何", "怎么", "什么", "多少", "哪些", "时候", "是否", "我们", "它们", "一个",
+}
 MAX_SENTENCES_PER_HIT = 2
 REFUSAL_TEXT = "知识库中没有足够依据回答该问题。"
 SENTENCE_SPLIT_RE = re.compile(r"(?<=[。！？!?；;])|\n+")
@@ -54,6 +60,22 @@ def _split_sentences(text: str) -> List[str]:
     return [part.strip() for part in SENTENCE_SPLIT_RE.split(text) if part and part.strip()]
 
 
+def _idf_table(retriever: HybridRetriever) -> Dict[str, float]:
+    """Document frequency over the compiled chunks, for sentence relevance."""
+    cached = getattr(retriever, "_answer_idf", None)
+    if cached is not None:
+        return cached
+    chunks = retriever.chunks()
+    total = max(len(chunks), 1)
+    df: Dict[str, int] = {}
+    for chunk in chunks.values():
+        for token in set(tokenize(str(chunk.get("text", "")))):
+            df[token] = df.get(token, 0) + 1
+    table = {token: math.log(1.0 + total / (1.0 + freq)) for token, freq in df.items()}
+    setattr(retriever, "_answer_idf", table)
+    return table
+
+
 def answer(
     question: str,
     retriever: HybridRetriever,
@@ -71,25 +93,28 @@ def answer(
         )
 
     terms = set(query_terms(question)) or {token for token in normalize(question).split() if token}
-    chosen: List[AnswerSentence] = []
-    seen = set()
-    for hit in hits:
-        used = 0
-        for sentence in _split_sentences(hit.text):
-            if len(chosen) >= MAX_SENTENCES or used >= MAX_SENTENCES_PER_HIT:
-                break
-            normalized = normalize(sentence)
-            if len(sentence) < MIN_SENTENCE_CHARS if (MIN_SENTENCE_CHARS := 6) else False:
-                continue
-            if not any(term in normalized for term in terms):
-                continue
-            if sentence in seen:
-                continue
-            seen.add(sentence)
-            chosen.append(AnswerSentence(text=sentence, citations=[hit.citation]))
-            used += 1
+    content_terms = terms - GENERIC_TERMS
+    numeric_terms = {term for term in terms if any(ch.isdigit() for ch in term)}
+    idf = _idf_table(retriever)
 
-    if not chosen:
+    # Score every candidate sentence by the IDF mass of the query terms it
+    # covers, then keep only sentences close to the best one. This is what
+    # stops a sentence that merely shares the word "模型" from being quoted.
+    candidates = []
+    sentences_by_hit = {}
+    for hit_rank, hit in enumerate(hits):
+        sentences = _split_sentences(hit.text)
+        sentences_by_hit[hit_rank] = (sentences, hit)
+        for position, sentence in enumerate(sentences):
+            if len(sentence) < MIN_SENTENCE_CHARS:
+                continue
+            normalized = normalize(sentence)
+            matched = {term for term in terms if term in normalized}
+            if not (matched - GENERIC_TERMS) and not (matched & numeric_terms):
+                continue
+            weight = sum(idf.get(term, 1.0) for term in matched)
+            candidates.append((weight, -hit_rank, position, sentence, hit.citation))
+    if not candidates:
         return Answer(
             question=question,
             text=REFUSAL_TEXT,
@@ -98,7 +123,42 @@ def answer(
             hits=hits,
         )
 
-    rendered = "".join(
+    best = max(item[0] for item in candidates) or 1.0
+    candidates.sort(key=lambda item: (-item[0], item[1], item[2]))
+    chosen: List[AnswerSentence] = []
+    seen = set()
+    top_hit_rank = None
+    top_position = None
+    for weight, neg_rank, position, sentence, citation in candidates:
+        if weight < best * 0.55:
+            break
+        if sentence in seen:
+            continue
+        seen.add(sentence)
+        if not chosen:
+            top_hit_rank = -neg_rank
+            top_position = position
+        chosen.append(AnswerSentence(text=sentence, citations=[citation]))
+        if len(chosen) >= MAX_SENTENCES:
+            break
+
+    # Enumerations ("type 字段支持…" then "合法取值是 …") split across sentence
+    # boundaries; keep the sentence that immediately follows the best hit so the
+    # answer is complete instead of a dangling pointer.
+    if chosen and top_hit_rank is not None and len(chosen) < MAX_SENTENCES:
+        sentences, hit = sentences_by_hit[top_hit_rank]
+        follow_index = top_position + 1
+        if follow_index < len(sentences):
+            follow = sentences[follow_index]
+            continuation = ("合法", "包括", "即", "例如", "如下", "-", "分别是", "取值")
+            if (
+                follow not in seen
+                and len(follow) >= MIN_SENTENCE_CHARS
+                and follow.lstrip().startswith(continuation)
+            ):
+                chosen.insert(1, AnswerSentence(text=follow, citations=[hit.citation]))
+
+    rendered = "\n".join(
         f"{sentence.text} [{'/'.join(sentence.citations)}]" for sentence in chosen
     )
     citations: List[str] = []
