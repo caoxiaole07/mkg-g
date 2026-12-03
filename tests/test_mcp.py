@@ -100,6 +100,52 @@ class McpProtocolTest(unittest.TestCase):
         self.assertEqual(resp["error"]["code"], -32601)
         self.assertIsNone(handle_request({"jsonrpc": "2.0", "method": "notifications/initialized"}, self.ctx))
 
+    def test_non_object_request_returns_invalid_request(self):
+        resp = handle_request([1], self.ctx)
+        self.assertEqual(resp["error"]["code"], -32600)
+
+    def test_non_object_params_returns_invalid_params(self):
+        resp = handle_request(
+            {"jsonrpc": "2.0", "id": 8, "method": "tools/call", "params": [1]}, self.ctx
+        )
+        self.assertEqual(resp["error"]["code"], -32602)
+
+    def test_non_object_arguments_returns_invalid_params(self):
+        resp = handle_request(
+            {
+                "jsonrpc": "2.0",
+                "id": 9,
+                "method": "tools/call",
+                "params": {"name": "kb_search", "arguments": [1]},
+            },
+            self.ctx,
+        )
+        self.assertEqual(resp["error"]["code"], -32602)
+
+    def test_stdio_server_survives_bad_requests(self):
+        requests = [
+            [1],
+            {"jsonrpc": "2.0", "id": 1, "method": "tools/call", "params": [1]},
+            {"jsonrpc": "2.0", "id": 2, "method": "tools/list"},
+        ]
+        stdin = "\n".join(json.dumps(r) for r in requests) + "\n"
+        proc = subprocess.run(
+            [sys.executable, "-m", "interfaces.mcp_server",
+             "--db", self.ws.db_path, "--vault", str(self.vault),
+             "--memory-root", str(self.ws.root / "memories"),
+             "--handoff-root", str(self.ws.root / "handoffs")],
+            input=stdin,
+            capture_output=True,
+            text=True,
+            cwd=str(REPO_ROOT),
+            timeout=60,
+        )
+        self.assertEqual(proc.returncode, 0, proc.stderr)
+        lines = [json.loads(line) for line in proc.stdout.splitlines() if line.strip()]
+        self.assertEqual(lines[0]["error"]["code"], -32600)
+        self.assertEqual(lines[1]["error"]["code"], -32602)
+        self.assertEqual(lines[2]["id"], 2)
+
     def test_stdio_server_round_trip(self):
         requests = [
             {"jsonrpc": "2.0", "id": 1, "method": "initialize", "params": {}},

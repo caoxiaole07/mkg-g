@@ -178,10 +178,16 @@ def _error(req_id: Any, code: int, message: str) -> Dict[str, Any]:
     return {"jsonrpc": "2.0", "id": req_id, "error": {"code": code, "message": message}}
 
 
-def handle_request(request: Dict[str, Any], ctx: Dict[str, Any]) -> Optional[Dict[str, Any]]:
+def handle_request(request: Any, ctx: Dict[str, Any]) -> Optional[Dict[str, Any]]:
+    if not isinstance(request, dict):
+        return _error(None, -32600, "invalid request: expected a JSON object")
     method = request.get("method")
     req_id = request.get("id")
-    params = request.get("params") or {}
+    params = request.get("params")
+    if params is None:
+        params = {}
+    if not isinstance(params, dict):
+        return _error(req_id, -32602, "invalid params: expected an object")
     if req_id is None:
         return None  # notification: nothing to answer
     if method == "initialize":
@@ -200,10 +206,17 @@ def handle_request(request: Dict[str, Any], ctx: Dict[str, Any]) -> Optional[Dic
         name = params.get("name")
         if name not in TOOL_NAMES:
             return _error(req_id, -32601, f"unknown tool: {name}")
+        arguments = params.get("arguments")
+        if arguments is None:
+            arguments = {}
+        if not isinstance(arguments, dict):
+            return _error(req_id, -32602, f"invalid params for {name}: arguments must be an object")
         try:
-            payload = _call_tool(str(name), params.get("arguments") or {}, ctx)
+            payload = _call_tool(str(name), arguments, ctx)
         except (KeyError, ValueError, PermissionError, TypeError) as exc:
             return _error(req_id, -32602, f"invalid params for {name}: {exc}")
+        except Exception as exc:  # keep the stdio session alive on tool/runtime errors
+            return _error(req_id, -32603, f"internal error in {name}: {exc}")
         return {
             "jsonrpc": "2.0",
             "id": req_id,
@@ -243,7 +256,11 @@ def main(argv: Optional[list] = None) -> int:
         except ValueError as exc:
             print(json.dumps(_error(None, -32700, f"parse error: {exc}")), flush=True)
             continue
-        response = handle_request(request, ctx)
+        try:
+            response = handle_request(request, ctx)
+        except Exception as exc:  # never let one bad request terminate the server loop
+            req_id = request.get("id") if isinstance(request, dict) else None
+            response = _error(req_id, -32603, f"internal error: {exc}")
         if response is not None:
             print(json.dumps(response, ensure_ascii=False), flush=True)
     return 0
