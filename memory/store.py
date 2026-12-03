@@ -8,6 +8,8 @@ them by writing files directly.
 from __future__ import annotations
 
 import json
+import os
+import re
 from pathlib import Path
 from typing import List, Optional
 
@@ -17,6 +19,7 @@ from storage import connect
 from vault.frontmatter import dumps
 
 READABLE_SCOPES = ("readonly", "shared")
+SAFE_PATH_SEGMENT = re.compile(r"^[A-Za-z0-9._-]+$")
 
 
 class MemoryStore:
@@ -115,9 +118,24 @@ class MemoryStore:
         return record
 
     # ------------------------------------------------------------- markdown io
+    @staticmethod
+    def _safe_segment(name: str, field: str) -> str:
+        value = str(name or "")
+        if value in ("", ".", "..") or not SAFE_PATH_SEGMENT.fullmatch(value):
+            raise ValueError(f"unsafe {field} {value!r}: only [A-Za-z0-9._-] is allowed")
+        return value
+
     def _mirror_path(self, record: MemoryRecord) -> Path:
         assert self.root is not None
-        return self.root / record.kind / record.owner / f"{record.id}.md"
+        kind = self._safe_segment(record.kind, "kind")
+        owner = self._safe_segment(record.owner, "owner")
+        memory_id = self._safe_segment(record.id, "id")
+        candidate = self.root / kind / owner / f"{memory_id}.md"
+        root = self.root.resolve()
+        resolved = candidate.resolve()
+        if resolved != root and root not in resolved.parents:
+            raise ValueError(f"mirror path escapes memory root: {resolved}")
+        return candidate
 
     def _write_mirror(self, record: MemoryRecord) -> None:
         path = self._mirror_path(record)
@@ -136,6 +154,8 @@ class MemoryStore:
             "refs": record.refs,
         }
         path.write_text("---\n" + dumps(meta) + "---\n\n" + record.content + "\n", encoding="utf-8")
+        if record.scope == "private":
+            os.chmod(path, 0o600)
 
     # ------------------------------------------------------------------ search
     def search(self, query: str, viewer: str, limit: int = 10) -> List[MemoryRecord]:

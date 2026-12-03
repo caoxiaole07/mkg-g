@@ -1,4 +1,5 @@
 import json
+import os
 import unittest
 from pathlib import Path
 
@@ -125,6 +126,35 @@ class MemoryStoreTest(unittest.TestCase):
     def test_export_is_json_serialisable(self):
         payload = json.dumps([r.to_dict() for r in self.store.list(viewer="agent-a")], ensure_ascii=False)
         self.assertIn("confidence", payload)
+
+    def test_owner_path_traversal_is_rejected(self):
+        escaped = MemoryRecord(
+            kind="memory",
+            title="越界写入",
+            content="不应写到 memory root 之外。",
+            source_agent="../../escape",
+            scope="private",
+            owner="../../escape",
+        )
+        with self.assertRaises(ValueError):
+            self.store.write(escaped)
+        self.assertFalse((self.ws.root.parent / "escape").exists())
+
+    def test_absolute_owner_path_is_rejected(self):
+        escaped = MemoryRecord(
+            kind="memory",
+            title="绝对路径写入",
+            content="不应写到绝对路径。",
+            source_agent="/tmp/abs",
+            scope="private",
+            owner="/tmp/abs",
+        )
+        with self.assertRaises(ValueError):
+            self.store.write(escaped)
+
+    def test_private_mirror_is_owner_only(self):
+        mirror = Path(self.ws.root / "memories" / "memory" / "agent-a" / (self.private.id + ".md"))
+        self.assertEqual(os.stat(mirror).st_mode & 0o777, 0o600)
 
 
 if __name__ == "__main__":
