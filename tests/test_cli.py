@@ -139,6 +139,29 @@ class CliTest(unittest.TestCase):
         self.assertEqual(json.loads(baseline.read_text(encoding="utf-8"))["metrics"]["mrr"],
                          payload["metrics"]["mrr"])
 
+    def test_init_can_copy_the_sample_vault(self):
+        vault = self.ws.root / "sampled"
+        code, out, _ = run(["init", "--vault", str(vault), "--db", self.ws.db_path,
+                            "--with-samples", "--json"])
+        self.assertEqual(code, 0, out)
+        payload = json.loads(out)
+        self.assertEqual(payload["samples"], 9)
+        self.assertTrue((vault / "concepts" / "rrf-fusion.md").exists())
+        code, out, _ = run(["vault", "check", "--vault", str(vault), "--json"])
+        self.assertEqual(code, 0, out)
+        self.assertEqual(json.loads(out)["documents"], 10)  # 9 samples + starter doc
+
+    def test_serve_parser_defaults_to_localhost(self):
+        from interfaces.cli import build_parser
+
+        args = build_parser().parse_args(["serve", "--db", self.ws.db_path])
+        self.assertEqual(args.host, "127.0.0.1")
+        self.assertEqual(args.port, 8000)
+        args = build_parser().parse_args(["serve", "--db", self.ws.db_path, "--host", "0.0.0.0",
+                                          "--port", "9100"])
+        self.assertEqual(args.host, "0.0.0.0")
+        self.assertEqual(args.port, 9100)
+
     def test_usage_error_returns_2(self):
         code, _, err = run(["search", "--db", self.ws.db_path])
         self.assertEqual(code, 2)
