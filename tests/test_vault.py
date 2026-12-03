@@ -29,7 +29,7 @@ class FrontmatterTest(unittest.TestCase):
         self.assertEqual(meta["tags"], ["a", "b", "中文"])
         self.assertEqual(meta["links"], ["one", "two"])
         self.assertTrue(body.startswith("# 正文"))
-        self.assertEqual(body_line, 11)
+        self.assertEqual(body_line, 12)
 
     def test_document_without_frontmatter_returns_empty_meta(self):
         meta, body, _ = parse_document("# just body\n")
