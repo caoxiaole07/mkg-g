@@ -1,0 +1,12 @@
+{"id": "q01", "type": "exact", "query": "RRF 的 k 常量默认取多少", "expected_docs": ["concepts/rrf-fusion.md"], "expect_terms": ["60"], "notes": "精确类：常量数值必须靠关键词命中"}
+{"id": "q02", "type": "exact", "query": "OKF 的 type 字段支持哪几种类型", "expected_docs": ["concepts/okf-format.md"], "expect_terms": ["concept"], "notes": "精确类：枚举值"}
+{"id": "q03", "type": "exact", "query": "handoff 记录里 from_agent 和 to_agent 表示什么", "expected_docs": ["references/handoff-record.md"], "expect_terms": ["from_agent"], "notes": "精确类：字段名"}
+{"id": "q04", "type": "semantic", "query": "怎么避免大模型一本正经地胡说", "expected_docs": ["howto/citation-guardrails.md"], "expect_terms": ["引用"], "notes": "语义类：query 不含原文词，靠同义扩展命中"}
+{"id": "q05", "type": "semantic", "query": "怎样让多个智能体共用同一份经验", "expected_docs": ["decisions/agent-memory-model.md"], "expect_terms": ["记忆"], "notes": "语义类：智能体=Agent，经验=记忆/skill"}
+{"id": "q06", "type": "semantic", "query": "文本太长塞不进模型上下文的时候该怎么切", "expected_docs": ["concepts/compile-pipeline.md"], "expect_terms": ["分块"], "notes": "语义类：分块策略"}
+{"id": "q07", "type": "aggregate", "query": "多 Agent 共享知识库分几个阶段，每个阶段交付什么", "expected_docs": ["references/multi-agent-roadmap.md", "decisions/agent-memory-model.md"], "expect_terms": ["阶段"], "notes": "跨文档聚合类：路线图 + 记忆模型"}
+{"id": "q08", "type": "aggregate", "query": "检索质量用什么指标衡量，目标值是多少", "expected_docs": ["metrics/retrieval-baseline.md", "concepts/hybrid-retrieval.md"], "expect_terms": ["Recall"], "notes": "跨文档聚合类：指标定义 + 检索通道"}
+{"id": "q09", "type": "negative", "query": "宇宙的年龄是多少", "expected_docs": [], "notes": "负样本：知识库无此内容，必须拒答"}
+{"id": "q10", "type": "negative", "query": "N 等于多少", "expected_docs": [], "notes": "负样本：仅含泛化词，必须拒答"}
+{"id": "q11", "type": "negative", "query": "今天北京的天气怎么样", "expected_docs": [], "notes": "负样本：无关领域，必须拒答"}
+{"id": "q12", "type": "negative", "query": "如何修理一台柴油拖拉机", "expected_docs": [], "notes": "负样本：无关领域，必须拒答"}

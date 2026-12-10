@@ -1,0 +1,23 @@
+[build-system]
+requires = ["setuptools>=68"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "mkg"
+version = "0.1.0"
+description = "Multi-agent shared personal knowledge base: OKF vault + compile pipeline + hybrid retrieval with forced citations"
+readme = "README.md"
+requires-python = ">=3.10"
+license = { text = "MIT" }
+dependencies = []
+
+[project.scripts]
+mkg = "interfaces.cli:main"
+
+[tool.setuptools]
+py-modules = ["storage"]
+
+[tool.setuptools.packages.find]
+where = ["."]
+include = ["vault*", "compiler*", "retrieval*", "memory*", "handoff*", "interfaces*"]
+exclude = ["tests*", "examples*"]

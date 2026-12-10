@@ -1,0 +1,284 @@
+{
+  "k": 5,
+  "questions": 12,
+  "negative_questions": 4,
+  "index_fingerprint": "0f8982d85be388647d9bb46e8e8e5af461ea29fb22ed29fbcc9d6822ecf68fbd",
+  "embedder_version": "hashing-char-v1",
+  "metrics": {
+    "recall_at_k": 1.0,
+    "mrr": 1.0,
+    "hit_rate": 1.0,
+    "faithfulness": 1.0,
+    "answer_rate": 1.0,
+    "refusal_rate": 1.0
+  },
+  "by_type": {
+    "exact": {
+      "questions": 3,
+      "recall_at_k": 1.0,
+      "mrr": 1.0,
+      "hit_rate": 1.0
+    },
+    "semantic": {
+      "questions": 3,
+      "recall_at_k": 1.0,
+      "mrr": 1.0,
+      "hit_rate": 1.0
+    },
+    "aggregate": {
+      "questions": 2,
+      "recall_at_k": 1.0,
+      "mrr": 1.0,
+      "hit_rate": 1.0
+    }
+  },
+  "per_question": [
+    {
+      "id": "q01",
+      "type": "exact",
+      "query": "RRF 的 k 常量默认取多少",
+      "expected_docs": [
+        "concepts/rrf-fusion.md"
+      ],
+      "retrieved_docs": [
+        "concepts/rrf-fusion.md",
+        "metrics/retrieval-baseline.md",
+        "concepts/hybrid-retrieval.md"
+      ],
+      "recall": 1.0,
+      "mrr": 1.0,
+      "hit": true,
+      "citations": [
+        "concepts/rrf-fusion.md#c2"
+      ],
+      "answer_supported": true,
+      "faithfulness": 1.0,
+      "answer_text": "k 是平滑常量，业界默认取 60。 [concepts/rrf-fusion.md#c2]"
+    },
+    {
+      "id": "q02",
+      "type": "exact",
+      "query": "OKF 的 type 字段支持哪几种类型",
+      "expected_docs": [
+        "concepts/okf-format.md"
+      ],
+      "retrieved_docs": [
+        "concepts/okf-format.md",
+        "references/multi-agent-roadmap.md",
+        "decisions/agent-memory-model.md"
+      ],
+      "recall": 1.0,
+      "mrr": 1.0,
+      "hit": true,
+      "citations": [
+        "concepts/okf-format.md#c2"
+      ],
+      "answer_supported": true,
+      "faithfulness": 1.0,
+      "answer_text": "2. `type` 字段给每个文件打类型。 [concepts/okf-format.md#c2]\n合法取值是 `concept`、`howto`、`reference`、`decision`、`metric` 五种，Agent 按类型选择对应的处理方式。 [concepts/okf-format.md#c2]"
+    },
+    {
+      "id": "q03",
+      "type": "exact",
+      "query": "handoff 记录里 from_agent 和 to_agent 表示什么",
+      "expected_docs": [
+        "references/handoff-record.md"
+      ],
+      "retrieved_docs": [
+        "references/handoff-record.md",
+        "references/multi-agent-roadmap.md",
+        "decisions/agent-memory-model.md"
+      ],
+      "recall": 1.0,
+      "mrr": 1.0,
+      "hit": true,
+      "citations": [
+        "references/handoff-record.md#c2",
+        "decisions/agent-memory-model.md#c5",
+        "references/multi-agent-roadmap.md#c3"
+      ],
+      "answer_supported": true,
+      "faithfulness": 1.0,
+      "answer_text": "- from_agent 与 to_agent：谁交给谁，必须都是真实的 Agent 标识。 [references/handoff-record.md#c2]\n阶段 2 交付物就是这套记忆模型、共享库读写、文件级隔离与 handoff 记录，验收标准是两个不同 Agent 查同一库结果一致、经验可复用。 [decisions/agent-memory-model.md#c5]\n交付：统一记忆模型、共享库读写、文件级隔离、handoff 交接记录、按需检索与记忆写回、MCP 与 CLI 接入。 [references/multi-agent-roadmap.md#c3]"
+    },
+    {
+      "id": "q04",
+      "type": "semantic",
+      "query": "怎么避免大模型一本正经地胡说",
+      "expected_docs": [
+        "howto/citation-guardrails.md"
+      ],
+      "retrieved_docs": [
+        "howto/citation-guardrails.md",
+        "concepts/compile-pipeline.md",
+        "concepts/okf-format.md",
+        "decisions/agent-memory-model.md",
+        "references/multi-agent-roadmap.md"
+      ],
+      "recall": 1.0,
+      "mrr": 1.0,
+      "hit": true,
+      "citations": [
+        "howto/citation-guardrails.md#c1",
+        "concepts/compile-pipeline.md#c5"
+      ],
+      "answer_supported": true,
+      "faithfulness": 1.0,
+      "answer_text": "大模型最危险的行为不是答错，而是流畅地编造。 [howto/citation-guardrails.md#c1]\n删除文档时同步删除它的块与向量，避免只加不删导致旧答案残留。 [concepts/compile-pipeline.md#c5]"
+    },
+    {
+      "id": "q05",
+      "type": "semantic",
+      "query": "怎样让多个智能体共用同一份经验",
+      "expected_docs": [
+        "decisions/agent-memory-model.md"
+      ],
+      "retrieved_docs": [
+        "decisions/agent-memory-model.md",
+        "references/multi-agent-roadmap.md",
+        "concepts/rrf-fusion.md"
+      ],
+      "recall": 1.0,
+      "mrr": 1.0,
+      "hit": true,
+      "citations": [
+        "decisions/agent-memory-model.md#c5",
+        "decisions/agent-memory-model.md#c1"
+      ],
+      "answer_supported": true,
+      "faithfulness": 1.0,
+      "answer_text": "阶段 2 交付物就是这套记忆模型、共享库读写、文件级隔离与 handoff 记录，验收标准是两个不同 Agent 查同一库结果一致、经验可复用。 [decisions/agent-memory-model.md#c5]\n多个 Agent 共用一套记忆，不再各存一套。 [decisions/agent-memory-model.md#c1]"
+    },
+    {
+      "id": "q06",
+      "type": "semantic",
+      "query": "文本太长塞不进模型上下文的时候该怎么切",
+      "expected_docs": [
+        "concepts/compile-pipeline.md"
+      ],
+      "retrieved_docs": [
+        "concepts/compile-pipeline.md",
+        "concepts/rrf-fusion.md",
+        "references/handoff-record.md",
+        "concepts/okf-format.md"
+      ],
+      "recall": 1.0,
+      "mrr": 1.0,
+      "hit": true,
+      "citations": [
+        "concepts/compile-pipeline.md#c2"
+      ],
+      "answer_supported": true,
+      "faithfulness": 1.0,
+      "answer_text": "当一篇文档太长、塞不进模型上下文时，正确做法就是先按结构切块、只把命中的块拼进提示，而不是硬塞全文。 [concepts/compile-pipeline.md#c2]"
+    },
+    {
+      "id": "q07",
+      "type": "aggregate",
+      "query": "多 Agent 共享知识库分几个阶段，每个阶段交付什么",
+      "expected_docs": [
+        "references/multi-agent-roadmap.md",
+        "decisions/agent-memory-model.md"
+      ],
+      "retrieved_docs": [
+        "decisions/agent-memory-model.md",
+        "references/multi-agent-roadmap.md",
+        "concepts/okf-format.md"
+      ],
+      "recall": 1.0,
+      "mrr": 1.0,
+      "hit": true,
+      "citations": [
+        "references/multi-agent-roadmap.md#c1",
+        "decisions/agent-memory-model.md#c5"
+      ],
+      "answer_supported": true,
+      "faithfulness": 1.0,
+      "answer_text": "一次做完全家桶会死在集成地狱里，所以按阶段交付，每个阶段都有可验收的最小闭环，跑通再进下一层。 [references/multi-agent-roadmap.md#c1]\n本决策对应阶段 2 多 Agent 共享层：阶段 1 先把个人知识库的检索与引用闭环跑通，阶段 2 才引入共享记忆与交接，阶段 3 再做图谱与记忆融合。 [decisions/agent-memory-model.md#c5]\n阶段 2 交付物就是这套记忆模型、共享库读写、文件级隔离与 handoff 记录，验收标准是两个不同 Agent 查同一库结果一致、经验可复用。 [decisions/agent-memory-model.md#c5]"
+    },
+    {
+      "id": "q08",
+      "type": "aggregate",
+      "query": "检索质量用什么指标衡量，目标值是多少",
+      "expected_docs": [
+        "metrics/retrieval-baseline.md",
+        "concepts/hybrid-retrieval.md"
+      ],
+      "retrieved_docs": [
+        "metrics/retrieval-baseline.md",
+        "concepts/okf-format.md",
+        "concepts/hybrid-retrieval.md",
+        "concepts/compile-pipeline.md"
+      ],
+      "recall": 1.0,
+      "mrr": 1.0,
+      "hit": true,
+      "citations": [
+        "metrics/retrieval-baseline.md#c2"
+      ],
+      "answer_supported": true,
+      "faithfulness": 1.0,
+      "answer_text": "- Recall@k：前 k 个结果里捡回了多少应该命中的文档，衡量别漏。 [metrics/retrieval-baseline.md#c2]\n- MRR：第一个相关结果排在第几位，取倒数后求平均，衡量好答案是否排第一。 [metrics/retrieval-baseline.md#c2]\n- faithfulness：答案里的每个断言是否被引用的原文支撑，衡量有没有编造。 [metrics/retrieval-baseline.md#c2]"
+    },
+    {
+      "id": "q09",
+      "type": "negative",
+      "query": "宇宙的年龄是多少",
+      "expected_docs": [],
+      "retrieved_docs": [],
+      "recall": 0.0,
+      "mrr": 0.0,
+      "hit": false,
+      "citations": [],
+      "answer_supported": false,
+      "refused": true,
+      "faithfulness": 1.0,
+      "answer_text": "知识库中没有足够依据回答该问题。"
+    },
+    {
+      "id": "q10",
+      "type": "negative",
+      "query": "N 等于多少",
+      "expected_docs": [],
+      "retrieved_docs": [],
+      "recall": 0.0,
+      "mrr": 0.0,
+      "hit": false,
+      "citations": [],
+      "answer_supported": false,
+      "refused": true,
+      "faithfulness": 1.0,
+      "answer_text": "知识库中没有足够依据回答该问题。"
+    },
+    {
+      "id": "q11",
+      "type": "negative",
+      "query": "今天北京的天气怎么样",
+      "expected_docs": [],
+      "retrieved_docs": [],
+      "recall": 0.0,
+      "mrr": 0.0,
+      "hit": false,
+      "citations": [],
+      "answer_supported": false,
+      "refused": true,
+      "faithfulness": 1.0,
+      "answer_text": "知识库中没有足够依据回答该问题。"
+    },
+    {
+      "id": "q12",
+      "type": "negative",
+      "query": "如何修理一台柴油拖拉机",
+      "expected_docs": [],
+      "retrieved_docs": [],
+      "recall": 0.0,
+      "mrr": 0.0,
+      "hit": false,
+      "citations": [],
+      "answer_supported": false,
+      "refused": true,
+      "faithfulness": 1.0,
+      "answer_text": "知识库中没有足够依据回答该问题。"
+    }
+  ]
+}
